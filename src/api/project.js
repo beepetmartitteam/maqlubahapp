@@ -1,5 +1,4 @@
-// API Base URL
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5555/api';
+import { API_BASE_URL } from '../utils/api';
 
 // Project API functions
 export const projectAPI = {

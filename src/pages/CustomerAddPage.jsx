@@ -1,34 +1,27 @@
-import React, { useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Box,
-  AppBar,
-  Toolbar,
-  Typography,
-  IconButton,
-  Paper,
-  TextField,
-  Button,
+  Alert,
   Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
   Divider,
+  Grid,
+  TextField,
+  Typography,
 } from '@mui/material'
 import {
-  ArrowBack as ArrowBackIcon,
-  Settings as SettingsIcon,
-  Home as HomeIcon,
-  FavoriteBorder as FavoriteIcon,
-  ShoppingCart as CartIcon,
-  Search as SearchIcon,
-  Person as PersonIcon,
   Add as AddIcon,
-  CameraAlt as CameraIcon,
+  ArrowBack as ArrowBackIcon,
   PhotoCamera as PhotoIcon,
 } from '@mui/icons-material'
-import { ThemeProvider } from '@mui/material/styles'
-import theme from '../theme'
 import { customerAPI } from '../api/customer'
 import { authAPI } from '../api/auth'
 import { uploadToCloudinary } from '../utils/cloudinary'
+import { PageHeader } from '../components/ui'
 
 const CustomerAddPage = () => {
   const navigate = useNavigate()
@@ -36,16 +29,15 @@ const CustomerAddPage = () => {
   const [formData, setFormData] = useState({
     name: '',
     location: '',
-    umur :'',
+    umur: '',
     address: '',
     phone: '',
     email: '',
     kerjaya: '',
     kerjasama: '',
     kehidupankeluarga: '',
-    notes: ''
+    notes: '',
   })
-  const [profileImage, setProfileImage] = useState(null)
   const [imagePreview, setImagePreview] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -53,46 +45,33 @@ const CustomerAddPage = () => {
   const [uploading, setUploading] = useState(false)
 
   const handleInputChange = (field) => (event) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [field]: event.target.value
+      [field]: event.target.value,
     }))
+    if (error) setError(null)
   }
 
   const handleImageUpload = async (event) => {
     const file = event.target.files[0]
-    if (file) {
-      try {
-        setUploading(true)
-        setError(null)
-
-        // Upload to Cloudinary
-        const result = await uploadToCloudinary(file)
-        
-        // Store the Cloudinary URL and file for API
-        setProfileImage(file)
-        setImagePreview(result.url)
-        
-        console.log('Image uploaded to Cloudinary:', result)
-      } catch (err) {
-        console.error('Failed to upload image:', err)
-        setError('Failed to upload image: ' + err.message)
-      } finally {
-        setUploading(false)
-      }
+    if (!file) return
+    try {
+      setUploading(true)
+      setError(null)
+      const result = await uploadToCloudinary(file)
+      setImagePreview(result.url)
+    } catch (err) {
+      setError('Gagal memuat naik gambar: ' + err.message)
+    } finally {
+      setUploading(false)
     }
-  }
-
-  const triggerFileInput = () => {
-    fileInputRef.current?.click()
   }
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    
-    // Validate required fields
+
     if (!formData.name || formData.name.trim() === '') {
-      setError('Name is required')
+      setError('Nama penuh wajib diisi.')
       return
     }
 
@@ -100,119 +79,49 @@ const CustomerAddPage = () => {
       setLoading(true)
       setError(null)
 
-      // Get authentication token
       const token = authAPI.getToken()
       if (!token) {
-        throw new Error('No authentication token found')
+        throw new Error('Sesi tamat. Sila log masuk semula.')
       }
 
-      // Prepare form data for API
       const customerData = {
         name: formData.name,
-        location: formData.location  || '-',
-        age: formData.umur  || '-',
+        location: formData.location || '-',
+        age: formData.umur || '-',
         address: formData.address || '-',
-        phone: formData.phone || "-",
-        email: formData.email || "-",
+        phone: formData.phone || '-',
+        email: formData.email || '-',
         kerjaya: formData.kerjaya || '-',
         kerjasama: formData.kerjasama || '-',
         kehidupanKeluarga: formData.kehidupankeluarga || '-',
-        notes: formData.notes || '-'
+        notes: formData.notes || '-',
       }
 
-      // Create customer via API
-      // Use Cloudinary URL if available, otherwise use file for local upload
       const images = imagePreview ? [imagePreview] : []
-      const result = await customerAPI.createCustomer(token, customerData, images)
-      console.log('Customer created successfully:', result)
+      await customerAPI.createCustomer(token, customerData, images)
 
-      // Show success message
-      setSuccess('Customer created successfully!')
-      
-      // Clear form
-      setFormData({
-        name: '',
-        umur: '',
-        location: '',
-        address: '',
-        phone: '',
-        email: '',
-        kerjaya: '',
-        kerjasama: '',
-        kehidupankeluarga: '',
-        notes: ''
-      })
-      setImagePreview(null)
-      setProfileImage(null)
-
-      // Navigate back to customer list after delay
-      setTimeout(() => {
-        navigate('/customer')
-      }, 2000)
-      
+      setSuccess('Pelanggan berjaya disimpan!')
+      setTimeout(() => navigate('/customer'), 1000)
     } catch (err) {
-      console.error('Failed to create customer:', err)
-      
-      // Show error message
-      const errorMessage = err.message || 'Failed to create customer'
-      setError(errorMessage)
-      alert(errorMessage)
+      setError(err.message || 'Gagal menyimpan pelanggan.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <ThemeProvider theme={theme}>
-      <Box sx={{ 
-        backgroundColor: 'background.default',
-        minHeight: '100vh',
-        margin: '0 auto',
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        {/* Navigation Bar */}
-        <AppBar position="fixed" sx={{ 
-          height: '76px',
-          minHeight: '76px',
-          zIndex: 1099,
-          '& .MuiToolbar-root': {
-            minHeight: '76px',
-            height: '76px',
-          }
-        }}>
-          <Toolbar sx={{ justifyContent: 'space-between', width: '100%' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <IconButton size="small" onClick={() => navigate('/customer')}>
-                <ArrowBackIcon />
-              </IconButton>
-              <Box>
-                <Typography variant="h1" sx={{ fontSize: '20px', fontWeight: 600, bgcolor: 'background.paper', color: 'text.primary'}}>
-                  ADD CUSTOMER
-                </Typography>
-              </Box>
-            </Box>
-           </Toolbar>
-        </AppBar>
+    <Box sx={{ maxWidth: 840, mx: 'auto' }}>
+      <PageHeader
+        title="Tambah Pelanggan"
+        subtitle="Masukkan maklumat profil pelanggan baru"
+        backTo="/customer"
+      />
 
-        {/* Form Content */}
-        <Box sx={{ 
-          pt: '50px', 
-          pb: '240px',
-          height: '100vh',
-          overflowY: 'auto',
-          width: '100%',
-          px: 0
-        }}>
-          <Paper sx={{ 
-            p: 3, 
-            borderRadius: 2,
-            mb: 2,
-            borderSize: 1
-
-          }}>
-            {/* Profile Picture Section */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 3 }}>
+      <Card>
+        <CardContent sx={{ p: { xs: 2.5, md: 3.5 } }}>
+          <Box component="form" onSubmit={handleSubmit}>
+            {/* Profile Picture Upload */}
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, mb: 3, flexWrap: 'wrap' }}>
               <input
                 type="file"
                 ref={fileInputRef}
@@ -220,242 +129,158 @@ const CustomerAddPage = () => {
                 accept="image/*"
                 style={{ display: 'none' }}
               />
-              <Avatar 
-                src={imagePreview}
-                sx={{ 
-                  width: 100, 
-                  height: 100, 
-                  mb: 2,
-                  bgcolor: 'background.default',
+              <Avatar
+                src={imagePreview || undefined}
+                onClick={() => fileInputRef.current?.click()}
+                sx={{
+                  width: 84,
+                  height: 84,
+                  bgcolor: 'brand.50',
+                  color: 'primary.main',
                   border: '2px dashed',
-                  borderColor: 'divider',
-                  cursor: 'pointer'
+                  borderColor: 'brand.300',
+                  cursor: 'pointer',
                 }}
-                onClick={triggerFileInput}
               >
-                {imagePreview ? (
-                  <img 
-                    src={imagePreview} 
-                    alt="Profile preview" 
-                    style={{ 
-                      width: '100%', 
-                      height: '100%', 
-                      objectFit: 'cover' 
-                    }} 
-                  />
-                ) : (
-                  <AddIcon />
-                )}
+                {uploading ? <CircularProgress size={24} /> : <PhotoIcon fontSize="large" />}
               </Avatar>
-              <Box sx={{ textAlign: 'center' }}>
-                {uploading ? (
-                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                    <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-                      Uploading...
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-                      Waiting
-                    </Typography>
-                  </Box>
-                ) : (
-                  <>
-                    <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600, mb: 0.5 }}>
-                      Add Picture
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-                      Press to add picture
-                    </Typography>
-                  </>
-                )}
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  Gambar Profil
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  Klik avatar atau butang untuk memuat naik gambar.
+                </Typography>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<PhotoIcon />}
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {uploading ? 'Memuat naik…' : 'Pilih Gambar'}
+                </Button>
               </Box>
             </Box>
 
             <Divider sx={{ mb: 3 }} />
 
-            {/* Success Display */}
+            {error && (
+              <Alert severity="error" sx={{ mb: 2.5 }}>
+                {error}
+              </Alert>
+            )}
             {success && (
-              <Box sx={{ mb: 2, p: 2, backgroundColor: 'success.light', borderRadius: 1 }}>
-                <Typography variant="body2" color="success.dark" sx={{ fontSize: '14px' }}>
-                  {success}
-                </Typography>
-              </Box>
+              <Alert severity="success" sx={{ mb: 2.5 }}>
+                {success}
+              </Alert>
             )}
 
-            {/* Error Display */}
-            {error && (
-              <Box sx={{ mb: 2, p: 2, backgroundColor: 'error.light', borderRadius: 1 }}>
-                <Typography variant="body2" color="error.dark" sx={{ fontSize: '14px' }}>
-                  {error}
-                </Typography>
-              </Box>
-            )}
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={8}>
+                <TextField
+                  label="Nama Penuh"
+                  value={formData.name}
+                  onChange={handleInputChange('name')}
+                  required
+                />
+              </Grid>
+              <Grid item xs={12} sm={4}>
+                <TextField
+                  label="Umur"
+                  value={formData.umur}
+                  onChange={handleInputChange('umur')}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="No. HP"
+                  value={formData.phone}
+                  onChange={handleInputChange('phone')}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="E-mel"
+                  type="email"
+                  value={formData.email}
+                  onChange={handleInputChange('email')}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="Lokasi"
+                  value={formData.location}
+                  onChange={handleInputChange('location')}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="Kerjaya"
+                  value={formData.kerjaya}
+                  onChange={handleInputChange('kerjaya')}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  label="Alamat"
+                  value={formData.address}
+                  onChange={handleInputChange('address')}
+                  multiline
+                  rows={2}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="Kerjasama"
+                  value={formData.kerjasama}
+                  onChange={handleInputChange('kerjasama')}
+                  multiline
+                  rows={3}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="Kehidupan Keluarga"
+                  value={formData.kehidupankeluarga}
+                  onChange={handleInputChange('kehidupankeluarga')}
+                  multiline
+                  rows={3}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <TextField
+                  label="Nota"
+                  value={formData.notes}
+                  onChange={handleInputChange('notes')}
+                  multiline
+                  rows={3}
+                />
+              </Grid>
+            </Grid>
 
-            {/* Form Fields */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <TextField
-                fullWidth
-                label="Full Name"
-                value={formData.name}
-                onChange={handleInputChange('name')}
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5, mt: 3 }}>
+              <Button
                 variant="outlined"
-                size="small"
-                required
-              />
-
-              <TextField
-                fullWidth
-                label="Age"
-                value={formData.umur}
-                onChange={handleInputChange('umur')}
-                variant="outlined"
-                size="small"
-              />
-
-              <TextField
-                fullWidth
-                label="Location"
-                value={formData.location}
-                onChange={handleInputChange('location')}
-                variant="outlined"
-                size="small"
-              />
-
-              <TextField
-                fullWidth
-                label="Address"
-                value={formData.address}
-                onChange={handleInputChange('address')}
-                variant="outlined"
-                size="small"
-                multiline
-                rows={3}
-              />
-
-              <TextField
-                fullWidth
-                label="No. HP"
-                value={formData.phone}
-                onChange={handleInputChange('phone')}
-                variant="outlined"
-                size="small"
-              />
-
-              <TextField
-                fullWidth
-                label="Email"
-                type="email"
-                value={formData.email}
-                onChange={handleInputChange('email')}
-                variant="outlined"
-                size="small"
-              />
-               <TextField
-                fullWidth
-                label="Kerjaya"
-                value={formData.kerjaya}
-                onChange={handleInputChange('kerjaya')}
-                variant="outlined"
-                size="small"
-              />
-              <TextField
-                fullWidth
-                label="Kerjasama"
-                value={formData.kerjasama}
-                onChange={handleInputChange('kerjasama')}
-                variant="outlined"
-                size="small"
-                    multiline
-                rows={4}
-            
-              />
-               <TextField
-                fullWidth
-                label="Family"
-                value={formData.kehidupankeluarga}
-                onChange={handleInputChange('kehidupankeluarga')}
-                variant="outlined"
-                size="small"
-                    multiline
-                rows={4}
-            
-              />
-              <TextField
-                fullWidth
-                label="Note"
-                value={formData.notes}
-                onChange={handleInputChange('notes')}
-                variant="outlined"
-                size="small"
-                multiline
-                rows={4}
-              />
-            </Box>
-
-            {/* Error Display */}
-            {error && (
-              <Box sx={{ 
-                p: 2, 
-                backgroundColor: 'error.light', 
-                borderRadius: 1,
-                border: '1px solid',
-                borderColor: 'error.main',
-                mt: 2
-              }}>
-                <Typography variant="body2" color="error.dark">
-                  {error}
-                </Typography>
-              </Box>
-            )}
-
-            {/* Action Buttons */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 3 }}>
-             
-              <Button 
-                variant="contained" 
-                fullWidth
-                startIcon={<AddIcon />}
-                onClick={handleSubmit}
-                disabled={loading}
-                sx={{ py: 1.5 }}
-              >
-                {loading ? 'Saving...' : 'SAVE'}
-              </Button>
-               <Button 
-                variant="outlined" 
-                fullWidth
                 startIcon={<ArrowBackIcon />}
                 onClick={() => navigate('/customer')}
-                sx={{ py: 1.5 }}
+                disabled={loading}
               >
-                CANCEL
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                variant="contained"
+                startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <AddIcon />}
+                disabled={loading || uploading}
+              >
+                {loading ? 'Menyimpan…' : 'Simpan Pelanggan'}
               </Button>
             </Box>
-          </Paper>
-        </Box>
-
-       
-        {/* Home Indicator */}
-        <Box sx={{
-          position: 'fixed',
-          bottom: 8,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1101,
-          maxWidth: '390px',
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center'
-        }}>
-          <Box sx={{
-            width: '134px',
-            height: '5px',
-            backgroundColor: 'text.primary',
-            borderRadius: '100px',
-            opacity: 0.3,
-          }} />
-        </Box>
-      </Box>
-    </ThemeProvider>
+          </Box>
+        </CardContent>
+      </Card>
+    </Box>
   )
 }
 

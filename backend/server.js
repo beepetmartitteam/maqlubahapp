@@ -2,20 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const Joi = require('joi');
 require('dotenv').config();
 
 // Import models and database
-const {
-  sequelize,
-  User,
-  Customer,
-  CustomerNote,
-  OAuthUser
-} = require('./models');
+const { sequelize } = require('./models');
 
 // Import routes
 const authRoutes = require('./routes/auth');
@@ -211,151 +203,6 @@ app.use(
 );
 
 /* =========================================================
-   VALIDATION SCHEMAS
-========================================================= */
-
-const registerSchema = Joi.object({
-  email: Joi.string()
-    .email()
-    .required(),
-
-  password: Joi.string()
-    .min(6)
-    .required(),
-
-  firstName: Joi.string()
-    .max(100)
-    .required(),
-
-  lastName: Joi.string()
-    .max(100)
-    .required(),
-
-  location: Joi.string()
-    .max(255)
-});
-
-const loginSchema = Joi.object({
-  email: Joi.string()
-    .email()
-    .required(),
-
-  password: Joi.string()
-    .min(6)
-    .required()
-});
-
-const customerSchema = Joi.object({
-  name: Joi.string()
-    .max(255)
-    .required(),
-
-  location: Joi.string()
-    .max(255),
-
-  birthDate: Joi.date()
-    .optional(),
-
-  address: Joi.string()
-    .optional(),
-
-  phone: Joi.string()
-    .max(20)
-    .optional(),
-
-  email: Joi.string()
-    .email()
-    .optional(),
-
-  age: Joi.string()
-    .max(10)
-    .optional(),
-
-  kerjaya: Joi.string()
-    .optional(),
-
-  kerjasama: Joi.string()
-    .optional(),
-
-  kehidupanKeluarga: Joi.string()
-    .optional(),
-
-  notes: Joi.string()
-    .optional(),
-
-  images: Joi.array()
-    .items(Joi.string().uri())
-    .optional()
-});
-
-const noteSchema = Joi.object({
-  caption: Joi.string()
-    .max(500)
-    .optional(),
-
-  note: Joi.string()
-    .optional(),
-
-  images: Joi.array()
-    .items(Joi.string().uri())
-    .optional()
-});
-
-/* =========================================================
-   MULTER UPLOAD CONFIGURATION
-========================================================= */
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-
-  filename: (req, file, cb) => {
-    const uniqueSuffix =
-      Date.now() +
-      '-' +
-      Math.round(Math.random() * 1e9);
-
-    const extension = path.extname(file.originalname);
-
-    cb(
-      null,
-      file.fieldname +
-        '-' +
-        uniqueSuffix +
-        extension
-    );
-  }
-});
-
-const upload = multer({
-  storage,
-
-  limits: {
-    fileSize:
-      parseInt(process.env.MAX_FILE_SIZE, 10) ||
-      5 * 1024 * 1024
-  },
-
-  fileFilter: (req, file, cb) => {
-    if (
-      file.mimetype &&
-      file.mimetype.startsWith('image/')
-    ) {
-      cb(null, true);
-    } else {
-      cb(
-        new Error('Only image files are allowed!'),
-        false
-      );
-    }
-  }
-});
-
-// Make upload middleware available globally
-app.locals.upload = upload;
-
-/* =========================================================
    ROOT ENDPOINT
 ========================================================= */
 
@@ -389,7 +236,7 @@ app.get('/api/health', async (req, res) => {
 
   try {
     await sequelize.authenticate();
-  } catch (error) {
+  } catch {
     databaseStatus = 'disconnected';
   }
 
@@ -458,43 +305,10 @@ app.use(
 );
 
 /* =========================================================
-   MULTER / FILE UPLOAD ERROR HANDLER
-========================================================= */
-
-app.use((err, req, res, next) => {
-  if (err instanceof multer.MulterError) {
-    console.error('❌ Multer Error:', err);
-
-    return res.status(400).json({
-      success: false,
-      message: 'File upload error',
-      error:
-        process.env.NODE_ENV === 'development'
-          ? err.message
-          : undefined
-    });
-  }
-
-  if (
-    err &&
-    err.message === 'Only image files are allowed!'
-  ) {
-    console.error('❌ File Type Error:', err.message);
-
-    return res.status(400).json({
-      success: false,
-      message: err.message
-    });
-  }
-
-  next(err);
-});
-
-/* =========================================================
    GENERAL ERROR HANDLER
 ========================================================= */
 
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error('❌ Server Error:', err);
 
   res.status(err.status || 500).json({
@@ -562,7 +376,7 @@ const startServer = async () => {
     await sequelize.sync({
       force: false,
       alter: false,
-      logging: console.log
+      logging: process.env.NODE_ENV === 'development' ? console.log : false
     });
 
     console.log(

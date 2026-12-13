@@ -7,6 +7,38 @@ const router = express.Router();
 // Apply authentication middleware to all routes
 router.use(authenticateToken);
 
+const CUSTOMER_FIELDS = [
+  'name',
+  'location',
+  'birthDate',
+  'address',
+  'phone',
+  'email',
+  'age',
+  'kerjaya',
+  'kerjasama',
+  'kehidupanKeluarga',
+  'notes',
+  'avatarUrl'
+];
+
+const NOTE_FIELDS = ['caption', 'note', 'images'];
+
+function pickFields(source, allowedFields) {
+  const result = {};
+  for (const field of allowedFields) {
+    if (source[field] !== undefined) {
+      result[field] = source[field];
+    }
+  }
+  return result;
+}
+
+function canModifyRecord(req, ownerUserId) {
+  const isAdmin = req.user && req.user.role === 'admin';
+  return isAdmin || !ownerUserId || ownerUserId === req.user.id;
+}
+
 // Get all customers with user grouping
 router.get('/', async (req, res) => {
   try {
@@ -26,13 +58,19 @@ router.get('/', async (req, res) => {
 
     // Group customers by user
     const customerGroups = [];
-    const uniqueUsers = [...new Map(customers.map(customer => [customer.user.id, customer.user])).values()];
-    
-    uniqueUsers.forEach(user => {
-      const userCustomers = customers.filter(customer => customer.user.id === user.id);
-      
+    const userMap = new Map();
+    customers.forEach(customer => {
+      const uid = customer.user ? customer.user.id : 'unassigned';
+      if (!userMap.has(uid)) {
+        userMap.set(uid, customer.user || { id: 'unassigned', firstName: 'Unassigned', lastName: '' });
+      }
+    });
+
+    userMap.forEach((user, uid) => {
+      const userCustomers = customers.filter(customer => (customer.user ? customer.user.id : 'unassigned') === uid);
+
       customerGroups.push({
-        title: `${user.firstName} ${user.lastName}`,
+        title: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Unassigned',
         userId: user.id,
         customers: userCustomers.map(customer => ({
           id: customer.id,
@@ -83,8 +121,15 @@ router.get('/:id', async (req, res) => {
 // Create new customer
 router.post('/', async (req, res) => {
   try {
-    const customerData = { ...req.body, userId: req.user ? req.user.id : null };
-    
+    const customerData = {
+      ...pickFields(req.body, CUSTOMER_FIELDS),
+      userId: req.user.id
+    };
+
+    if (Array.isArray(req.body.images) && req.body.images.length > 0 && !customerData.avatarUrl) {
+      customerData.avatarUrl = req.body.images[0];
+    }
+
     const customer = await Customer.create(customerData);
     
     res.status(201).json({
@@ -102,20 +147,24 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const { images, ...customerData } = req.body;
-    
-    // Handle avatarUrl from images array
-    if (images && images.length > 0) {
-      customerData.avatarUrl = images[0];
-    }
-    
-    const [updatedCount] = await Customer.update(customerData, {
-      where: { id }
-    });
+    const existingCustomer = await Customer.findByPk(id);
 
-    if (updatedCount === 0) {
+    if (!existingCustomer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
+
+    if (!canModifyRecord(req, existingCustomer.userId)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: you do not own this customer' });
+    }
+
+    const customerData = pickFields(req.body, CUSTOMER_FIELDS);
+    
+    // Handle avatarUrl from images array
+    if (Array.isArray(req.body.images) && req.body.images.length > 0) {
+      customerData.avatarUrl = req.body.images[0];
+    }
+    
+    await existingCustomer.update(customerData);
 
     // Fetch and return updated customer data
     const updatedCustomer = await Customer.findByPk(id, {
@@ -146,14 +195,17 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const deletedCount = await Customer.destroy({
-      where: { id }
-    });
+    const existingCustomer = await Customer.findByPk(id);
 
-    if (deletedCount === 0) {
+    if (!existingCustomer) {
       return res.status(404).json({ success: false, message: 'Customer not found' });
     }
+
+    if (!canModifyRecord(req, existingCustomer.userId)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: you do not own this customer' });
+    }
+
+    await existingCustomer.destroy();
 
     res.json({ success: true, message: 'Customer deleted successfully' });
   } catch (error) {
@@ -188,9 +240,9 @@ router.get('/:id/notes', async (req, res) => {
 router.post('/:id/notes', async (req, res) => {
   try {
     const noteData = { 
-      ...req.body, 
+      ...pickFields(req.body, NOTE_FIELDS), 
       customerId: req.params.id, 
-      userId: req.user?.id || 1 // Default to user ID 1 if not authenticated
+      userId: req.user.id
     };
     
     const note = await CustomerNote.create(noteData);
@@ -217,12 +269,14 @@ router.delete('/notes/:id', async (req, res) => {
     });
 
     if (!note) {
-      return res.status(404).json({ success: false, message: 'Note not found or unauthorized' });
+      return res.status(404).json({ success: false, message: 'Note not found' });
     }
 
-    await CustomerNote.destroy({
-      where: { id: noteId }
-    });
+    if (!canModifyRecord(req, note.userId)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: you do not own this note' });
+    }
+
+    await note.destroy();
 
     res.json({ success: true, message: 'Note deleted successfully' });
   } catch (error) {

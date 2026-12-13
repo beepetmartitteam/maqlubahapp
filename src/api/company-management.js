@@ -1,6 +1,16 @@
 // API Base URL
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5557/api';
 
+// Use provided token, fallback to the one stored at login
+const getToken = (token) => token || localStorage.getItem('token');
+
+const authHeaders = (token, extra = {}) => ({
+  'Authorization': `Bearer ${getToken(token)}`,
+  'Content-Type': 'application/json',
+  'Accept': 'application/json',
+  ...extra,
+});
+
 // Company Management API functions
 export const companyManagementAPI = {
   // Get all companies
@@ -8,11 +18,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -31,11 +37,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -54,11 +56,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(companyData)
       });
 
@@ -78,11 +76,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}`, {
         method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(companyData)
       });
 
@@ -102,11 +96,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -125,11 +115,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/staff`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -147,11 +133,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/staff`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(staffData)
       });
 
@@ -170,11 +152,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/staff/${staffId}`, {
         method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(staffData)
       });
 
@@ -193,11 +171,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/staff/${staffId}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -216,11 +190,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/plans`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -238,11 +208,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/plans`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(planData)
       });
 
@@ -261,11 +227,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/plans/${planId}`, {
         method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(planData)
       });
 
@@ -284,11 +246,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/plans/${planId}`, {
         method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -307,11 +265,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/reports`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders(token)
       });
 
       if (!response.ok) {
@@ -329,11 +283,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/${companyId}/reports`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
+        headers: authHeaders(token),
         body: JSON.stringify(reportData)
       });
 
@@ -375,10 +325,7 @@ export const companyManagementAPI = {
     try {
       const response = await fetch(`${API_BASE_URL}/company-management/dashboard`, {
         method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        }
+        headers: authHeaders()
       });
 
       if (!response.ok) {

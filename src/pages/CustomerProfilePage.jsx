@@ -1,439 +1,242 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  Box,
-  AppBar,
-  Toolbar,
-  Typography,
-  IconButton,
-  Paper,
-  Card,
-  CardMedia,
-  CardContent,
-  Rating,
-  Divider,
-  CircularProgress,
+  Alert,
   Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Divider,
+  Grid,
+  Typography,
 } from '@mui/material'
 import {
-  MoreHoriz as MoreHorizIcon,
-  Settings as SettingsIcon,
-  Home as HomeIcon,
-  FavoriteBorder as FavoriteIcon,
-  ShoppingCart as CartIcon,
-  Search as SearchIcon,
-  Person as PersonIcon,
-  ChevronRight as ChevronRightIcon,
-  ArrowBack as ArrowBackIcon,
   Edit as EditIcon,
+  Article as ArticleIcon,
+  Add as AddIcon,
+  LocationOnOutlined as LocationIcon,
+  PhoneOutlined as PhoneIcon,
+  EmailOutlined as EmailIcon,
+  ChevronRight as ChevronRightIcon,
 } from '@mui/icons-material'
-import { ThemeProvider } from '@mui/material/styles'
-import theme from '../theme'
 import { customerAPI } from '../api/customer'
 import { notesAPI } from '../api/notes'
 import { authAPI } from '../api/auth'
+import { PageHeader } from '../components/ui'
 
 const CustomerProfilePage = () => {
   const navigate = useNavigate()
   const { id } = useParams()
-  console.log('CustomerProfilePage - ID from URL:', id)
   const [customer, setCustomer] = useState(null)
   const [notes, setNotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // Fetch customer data and notes
   useEffect(() => {
     const fetchCustomerData = async () => {
       try {
         setLoading(true)
         setError(null)
-        
-        // Get authentication token
+
         const token = authAPI.getToken()
         if (!token) {
-          throw new Error('No authentication token found')
+          throw new Error('Sesi tamat. Sila log masuk semula.')
         }
-        
-        // Fetch customer details
-        console.log('Fetching customer with ID:', id, 'Token:', token ? 'exists' : 'missing')
-        console.log('customerAPI methods:', Object.keys(customerAPI))
+
         const customerData = await customerAPI.getCustomerById(id, token)
-        console.log('Customer data fetched:', customerData)
-        console.log('Customer ID from data:', customerData.data.id)
-        setCustomer(customerData.data)
-        
-        // Notes are already included in customerData.customerNotes
-        if (customerData && customerData.customerNotes) {
-          setNotes(customerData.customerNotes)
+        setCustomer(customerData.data || customerData)
+
+        try {
+          const notesData = await notesAPI.getCustomerNotes(id, token)
+          const list = notesData.data || notesData || []
+          setNotes(Array.isArray(list) ? list : [])
+        } catch {
+          setNotes([])
         }
-        
       } catch (err) {
-        console.error('Failed to fetch customer data:', err)
-        setError(err.message)
+        setError(err.message || 'Gagal memuatkan profil pelanggan.')
       } finally {
         setLoading(false)
       }
     }
 
-    if (id) {
-      fetchCustomerData()
-    }
+    if (id) fetchCustomerData()
   }, [id])
 
-  // Loading state
   if (loading) {
     return (
-      <ThemeProvider theme={theme}>
-        <Box sx={{ 
-          display: 'flex', 
-          justifyContent: 'center', 
-          alignItems: 'center', 
-          minHeight: '100vh',
-          backgroundColor: 'background.default'
-        }}>
-          <CircularProgress />
-        </Box>
-      </ThemeProvider>
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
+        <CircularProgress />
+      </Box>
     )
   }
 
-  // Error state
   if (error) {
     return (
-      <ThemeProvider theme={theme}>
-        <Box sx={{ 
-          display: 'flex', 
-          flexDirection: 'column',
-          justifyContent: 'center', 
-          alignItems: 'center', 
-          minHeight: '100vh',
-          backgroundColor: 'background.default',
-          gap: 2
-        }}>
-          <Typography variant="h6" color="error">
-            Error: {error}
-          </Typography>
-          <IconButton onClick={() => navigate('/customer')}>
-            <ArrowBackIcon />
-          </IconButton>
-        </Box>
-      </ThemeProvider>
+      <Box>
+        <PageHeader title="Profil Pelanggan" backTo="/customer" />
+        <Alert severity="error">{error}</Alert>
+      </Box>
     )
   }
 
+  const infoItems = [
+    { label: 'Lokasi', value: customer?.location },
+    { label: 'Umur', value: customer?.age },
+    { label: 'No. Telefon', value: customer?.phone },
+    { label: 'E-mel', value: customer?.email },
+    { label: 'Alamat', value: customer?.address, full: true },
+    { label: 'Kerjaya', value: customer?.kerjaya, full: true },
+    { label: 'Kerjasama', value: customer?.kerjasama, full: true },
+    { label: 'Kehidupan Keluarga', value: customer?.kehidupanKeluarga, full: true },
+    { label: 'Catatan', value: customer?.notes, full: true },
+  ]
+
   return (
-    <ThemeProvider theme={theme}>
-      <Box sx={{ 
-             backgroundColor: 'background.default',
-             minHeight: '100vh',
-             maxWidth: '390px',
-             margin: '0 auto',
-             position: 'relative',
-             overflow: 'hidden'
-        }}>
-             
-        
-        {/* Navigation Bar */}
-        <AppBar position="fixed" sx={{ 
-          height: '76px',
-          minHeight: '76px',
-          zIndex: 1099,
-          '& .MuiToolbar-root': {
-            minHeight: '76px',
-            height: '76px',
-            padding: '4px 8px 12px 16px',
-          }
-        }}>
-          <Toolbar sx={{ justifyContent: 'space-between', width: '100%' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <IconButton size="small" onClick={() => navigate('/customer')}>
-                <ArrowBackIcon />
-              </IconButton>
+    <Box>
+      <PageHeader
+        title={customer?.name || 'Profil Pelanggan'}
+        subtitle={customer?.location || 'Maklumat terperinci pelanggan'}
+        backTo="/customer"
+        actions={
+          <>
+            <Button
+              variant="outlined"
+              startIcon={<ArticleIcon />}
+              onClick={() => navigate(`/customer-notes/${id}`)}
+            >
+              Nota ({notes.length})
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={<EditIcon />}
+              onClick={() => navigate(`/customer-edit/${id}`)}
+            >
+              Edit Profil
+            </Button>
+          </>
+        }
+      />
+
+      <Grid container spacing={3}>
+        {/* Left Summary Card */}
+        <Grid item xs={12} md={4}>
+          <Card>
+            <CardContent sx={{ textAlign: 'center', p: 3 }}>
+              <Avatar
+                src={customer?.avatarUrl}
+                sx={{
+                  width: 108,
+                  height: 108,
+                  mx: 'auto',
+                  mb: 2,
+                  bgcolor: 'brand.50',
+                  color: 'primary.main',
+                  fontSize: '2.5rem',
+                  border: '3px solid',
+                  borderColor: 'brand.100',
+                }}
+              >
+                {customer?.name ? customer.name.charAt(0).toUpperCase() : 'C'}
+              </Avatar>
+
+              <Typography variant="h4" sx={{ fontWeight: 700 }}>
+                {customer?.name}
+              </Typography>
+              <Chip
+                icon={<LocationIcon fontSize="small" />}
+                label={customer?.location || 'Tiada lokasi'}
+                size="small"
+                sx={{ mt: 1, bgcolor: 'grey.50' }}
+              />
+
+              <Divider sx={{ my: 2.5 }} />
+
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, textAlign: 'left' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                  <PhoneIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                  <Typography variant="body2">{customer?.phone || 'Tiada no. telefon'}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                  <EmailIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+                  <Typography variant="body2" noWrap>{customer?.email || 'Tiada e-mel'}</Typography>
+                </Box>
+              </Box>
+
+              <Divider sx={{ my: 2.5 }} />
+
+              <Button
+                fullWidth
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => navigate(`/customer-add-note/${id}`)}
+              >
+                Tambah Nota Pertemuan
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Notes shortcut card */}
+          <Card
+            onClick={() => navigate(`/customer-notes/${id}`)}
+            sx={{
+              mt: 2,
+              cursor: 'pointer',
+              transition: 'box-shadow 0.15s ease',
+              '&:hover': { boxShadow: 2, borderColor: 'brand.200' },
+            }}
+          >
+            <CardContent sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <Box>
-                <Typography variant="h1" sx={{ fontSize: '20px', fontWeight: 600, bgcolor: 'background.paper', color: 'text.primary'}}>
-                  {customer ? customer.name : 'Loading...'}
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  Log Pertemuan & Nota
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {notes.length} catatan direkodkan
                 </Typography>
               </Box>
-            </Box>
-            <IconButton size="small" onClick={() => navigate(`/customer-edit/${id}`)}>
-              <EditIcon />
-            </IconButton>
-          </Toolbar>
-        </AppBar>
+              <ChevronRightIcon color="action" />
+            </CardContent>
+          </Card>
+        </Grid>
 
-        {/* Main Content */}
-        <Box sx={{ 
-          pt: '40px', 
-          pb: '240px',
-          height: '100vh',
-          overflowY: 'auto',
-          width: '100%'
-        }}>
-          {/* Customer Profile Picture */}
-          <Box sx={{ p: 2, textAlign: 'center' }}>
-            <Avatar 
-              src={customer?.avatarUrl}
-              sx={{ 
-                width: 120, 
-                height: 120, 
-                mx: 'auto', 
-                mb: 2,
-                bgcolor: 'background.default',
-                border: '2px solid',
-                borderColor: 'divider',
-                fontSize: '48px'
-              }}
-            >
-              {customer?.name ? customer.name.charAt(0).toUpperCase() : 'C'}
-            </Avatar>
-            <Typography variant="h2" sx={{ fontSize: '18px', fontWeight: 600, mb: 1 }}>
-              {customer ? customer.name : 'Loading...'}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.location || 'No location specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Image Cards Slider
-          <Box sx={{ 
-            display: 'flex', 
-            gap: 2, 
-            p: 2, 
-            overflowX: 'auto',
-            '&::-webkit-scrollbar': {
-              display: 'none',
-            }
-          }}>
-            {customer && customer.customerNotes && customer.customerNotes.length > 0 ? customer.customerNotes.map((note) => (
-              <Card key={note.id} sx={{ 
-                minWidth: 280, 
-                maxWidth: 280,
-                position: 'relative',
-                boxShadow: 'none',
-                border: '1px solid',
-                borderColor: 'divider'
-              }}>
-                {note.images && note.images.length > 0 && (
-                  <CardMedia
-                    component="img"
-                    height="160"
-                    image={note.images[0].startsWith('http') ? note.images[0] : `http://localhost:5000${note.images[0]}`}
-                    alt={note.caption}
-                    sx={{ objectFit: 'cover' }}
-                  />
-                )}
-                <Box sx={{ position: 'absolute', top: 8, right: 8 }}>
-                  <IconButton size="small" sx={{ backgroundColor: 'rgba(255, 255, 255, 0.8)' }}>
-                    <MoreHorizIcon />
-                  </IconButton>
-                </Box>
-                <CardContent sx={{ p: 2 }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600, mb: 0.5 }}>
-                        {note.caption || 'Customer Note'}
+        {/* Right Details Card */}
+        <Grid item xs={12} md={8}>
+          <Card>
+            <CardContent sx={{ p: 3 }}>
+              <Typography variant="h6" sx={{ mb: 2.5 }}>
+                Maklumat Lengkap
+              </Typography>
+              <Grid container spacing={2.5}>
+                {infoItems.map((item) => (
+                  <Grid item xs={12} sm={item.full ? 12 : 6} key={item.label}>
+                    <Box
+                      sx={{
+                        p: 1.75,
+                        borderRadius: 2.5,
+                        bgcolor: 'grey.25',
+                        border: '1px solid',
+                        borderColor: 'divider',
+                      }}
+                    >
+                      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                        {item.label}
                       </Typography>
-                      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
-                        {note.note || 'No description'}
-                      </Typography>
-                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                        {new Date(note.created_at).toLocaleDateString()}
+                      <Typography variant="body1" sx={{ mt: 0.25, whiteSpace: 'pre-line' }}>
+                        {item.value && item.value !== '-' ? item.value : 'Tidak dinyatakan'}
                       </Typography>
                     </Box>
-                    <IconButton size="small">
-                      <FavoriteIcon />
-                    </IconButton>
-                  </Box>
-                </CardContent>
-              </Card>
-            )) : (
-              <Box sx={{ p: 2, textAlign: 'center' }}>
-                <Typography variant="body2" color="text.secondary">
-                  No customer notes yet
-                </Typography>
-              </Box>
-            )}
-          </Box>
-           */}
-
-       {/* Notes Section */}
-          <Box 
-            sx={{ 
-              p: 2, 
-              borderBottom: '1px solid',
-              borderColor: 'divider',
-              cursor: 'pointer',
-              textAlign: 'left',
-              '&:hover': {
-                backgroundColor: 'background.paper',
-              }
-            }}
-            onClick={() => {
-          const customerId = customer ? customer.id : id
-          console.log('Navigating to notes with customer ID:', customerId)
-          navigate(`/customer-notes/${customerId}`)
-        }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Box>
-                <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-                  Notes
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-                  Logs meeting
-                </Typography>
-              </Box>
-              <ChevronRightIcon sx={{ color: 'text.secondary' }} />
-            </Box>
-          </Box>
-
-             {/* Location */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Location
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.location || 'No Location specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-
-          {/* Address */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Address
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.address || 'No address specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Phone */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              No. Telefon
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.phone || 'No phone specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Email */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Email
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.email || 'No email specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Umur */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Umur
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.age || 'Not specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Kerjaya */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Kerjaya
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.kerjaya || 'Not specified' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Kerjasama */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Kerjasama
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.kerjasama || 'No cooperation details' : 'Loading...'}
-            </Typography>
-          </Box>
-
-          {/* Kehidupan Keluarga */}
-          <Box sx={{ 
-            p: 2, 
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            textAlign: 'left'
-          }}>
-            <Typography variant="h3" sx={{ fontSize: '16px', fontWeight: 600 }}>
-              Family
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: '14px' }}>
-              {customer ? customer.kehidupanKeluarga || 'No family details' : 'Loading...'}
-            </Typography>
-          </Box>
-
-         
-        </Box>
-
-        {/* Home Indicator */}
-        <Box sx={{
-          position: 'fixed',
-          bottom: 8,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1101,
-          maxWidth: '390px',
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center'
-        }}>
-          <Box sx={{
-            width: '134px',
-            height: '5px',
-            backgroundColor: 'text.primary',
-            borderRadius: '100px',
-            opacity: 0.3,
-          }} />
-        </Box>
-      </Box>
-    </ThemeProvider>
+                  </Grid>
+                ))}
+              </Grid>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Box>
   )
 }
 

@@ -1,32 +1,37 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  Box,
-  AppBar,
-  Toolbar,
-  Typography,
-  IconButton,
-  Paper,
+  Alert,
   Avatar,
-  Divider,
+  Box,
   Button,
+  Card,
+  CardContent,
   CircularProgress,
+  Dialog,
+  DialogContent,
+  Grid,
+  IconButton,
+  Tooltip,
+  Typography,
 } from '@mui/material'
 import {
-  ArrowBack as ArrowBackIcon,
-  Settings as SettingsIcon,
-  Home as HomeIcon,
-  FavoriteBorder as FavoriteIcon,
-  ShoppingCart as CartIcon,
-  Search as SearchIcon,
-  Person as PersonIcon,
   Add as AddIcon,
-  Delete as DeleteIcon,
+  Close as CloseIcon,
+  DeleteOutline as DeleteIcon,
+  ArticleOutlined as NoteIcon,
 } from '@mui/icons-material'
-import { ThemeProvider } from '@mui/material/styles'
-import theme from '../theme'
 import { notesAPI } from '../api/notes'
 import { authAPI } from '../api/auth'
+import { API_BASE_URL } from '../utils/api'
+import { PageHeader, EmptyState, ConfirmDialog } from '../components/ui'
+
+const resolveImageUrl = (image) => {
+  if (!image) return ''
+  if (image.startsWith('http')) return image
+  const hostBase = API_BASE_URL.replace(/\/api\/?$/, '')
+  return `${hostBase}${image}`
+}
 
 const CustomerNotesPage = () => {
   const navigate = useNavigate()
@@ -35,315 +40,253 @@ const CustomerNotesPage = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [currentUser, setCurrentUser] = useState(null)
+  const [deleteId, setDeleteId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [previewImg, setPreviewImg] = useState(null)
 
-  // Handle delete note
-  const handleDeleteNote = async (noteId) => {
+  const fetchNotes = useCallback(async () => {
     try {
+      setLoading(true)
+      setError(null)
       const token = authAPI.getToken()
-      if (!token) return
-
-      await notesAPI.deleteNote(noteId, token)
-      
-      // Refresh notes list
+      if (!token) {
+        navigate('/login')
+        return
+      }
+      setCurrentUser(authAPI.getCurrentUser())
       const response = await notesAPI.getCustomerNotes(id, token)
-      const notesData = response.data || response // Handle both response formats
-      setNotes(notesData)
+      const notesData = response.data || response || []
+      setNotes(Array.isArray(notesData) ? notesData : [])
     } catch (err) {
-      console.error('Failed to delete note:', err)
+      setError(err.message || 'Gagal memuatkan nota pelanggan.')
+    } finally {
+      setLoading(false)
     }
-  }
+  }, [id, navigate])
 
-  // Fetch customer notes
   useEffect(() => {
-    const fetchNotes = async () => {
+    if (!id) return
+    let active = true
+    const load = async () => {
       try {
-        setLoading(true)
         setError(null)
-        
         const token = authAPI.getToken()
-        console.log('Token exists:', !!token)
-        console.log('Token value:', token ? token.substring(0, 20) + '...' : 'null')
-        console.log('Is authenticated:', authAPI.isAuthenticated())
-        
         if (!token) {
           navigate('/login')
           return
         }
-
-        // Get current user info
-        const user = authAPI.getCurrentUser()
-        setCurrentUser(user)
-        
+        setCurrentUser(authAPI.getCurrentUser())
         const response = await notesAPI.getCustomerNotes(id, token)
-        const notesData = response.data || response // Handle both response formats
-        setNotes(notesData)
-        
+        const notesData = response.data || response || []
+        if (active) setNotes(Array.isArray(notesData) ? notesData : [])
       } catch (err) {
-        console.error('Failed to fetch notes:', err)
-        setError(err.message)
+        if (active) setError(err.message || 'Gagal memuatkan nota pelanggan.')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
+    load()
+    return () => { active = false }
+  }, [id, navigate])
 
-    if (id) {
-      fetchNotes()
+  const handleConfirmDelete = async () => {
+    if (!deleteId) return
+    try {
+      setDeleting(true)
+      const token = authAPI.getToken()
+      if (!token) return
+      await notesAPI.deleteNote(deleteId, token)
+      setDeleteId(null)
+      await fetchNotes()
+    } catch (err) {
+      setError('Gagal memadam nota: ' + (err.message || ''))
+      setDeleteId(null)
+    } finally {
+      setDeleting(false)
     }
-  }, [id])
-
-  // Loading state
-  if (loading) {
-    return (
-      <ThemeProvider theme={theme}>
-        <Box sx={{ 
-          display: 'flex', 
-          justifyContent: 'center', 
-          alignItems: 'center', 
-          minHeight: '100vh',
-          backgroundColor: 'background.default'
-        }}>
-          <CircularProgress />
-        </Box>
-      </ThemeProvider>
-    )
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <ThemeProvider theme={theme}>
-        <Box sx={{ 
-          display: 'flex', 
-          flexDirection: 'column',
-          justifyContent: 'center', 
-          alignItems: 'center', 
-          minHeight: '100vh',
-          backgroundColor: 'background.default',
-          gap: 2
-        }}>
-          <Typography variant="h6" color="error">
-            Error: {error}
-          </Typography>
-          <IconButton onClick={() => navigate('/customer')}>
-            <ArrowBackIcon />
-          </IconButton>
-        </Box>
-      </ThemeProvider>
-    )
   }
 
   return (
-    <ThemeProvider theme={theme}>
-      <Box sx={{ 
-        backgroundColor: 'background.default',
-        minHeight: '100vh',
-        maxWidth: '390px',
-        margin: '0 auto',
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        {/* Navigation Bar */}
-        <AppBar position="fixed" sx={{ 
-          height: '76px',
-          minHeight: '76px',
-          zIndex: 1099,
-          '& .MuiToolbar-root': {
-            minHeight: '76px',
-            height: '76px',
-            padding: '4px 8px 12px 16px',
-          }
-        }}>
-          <Toolbar sx={{ justifyContent: 'space-between', width: '100%' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <IconButton size="small" onClick={() => navigate('/customer-profile/'+id)}>
-                <ArrowBackIcon />
-              </IconButton>
-              <Box>
-                <Typography variant="h1" sx={{ fontSize: '20px', fontWeight: 600, bgcolor: 'background.paper', color: 'text.primary'}}>
-                  NOTES
-                </Typography>
-              </Box>
-            </Box>
-          </Toolbar>
-        </AppBar>
+    <Box>
+      <PageHeader
+        title="Nota Pertemuan"
+        subtitle="Log perjumpaan dan lampiran gambar pelanggan"
+        backTo={`/customer-profile/${id}`}
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate(`/customer-add-note/${id}`)}
+          >
+            Tambah Nota
+          </Button>
+        }
+      />
 
-        {/* Chat Messages */}
-        <Box sx={{ 
-          pt: '76px', 
-          pb: '240px',
-          height: '100vh',
-          overflowY: 'auto',
-          width: '100%',
-          px: 2
-        }}>
-          {/* Customer Notes */}
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
-            {notes && notes.length > 0 ? notes.map((note) => (
-              <Box key={note.id} sx={{ display: 'flex', justifyContent: 'flex-start' }}>
-                <Box sx={{ maxWidth: '100%' }}>
-                  {note.images && note.images.length > 0 && (
-                    <Box sx={{ mb: 1 }}>
-                      {note.images.length === 1 ? (
-                        // Single image
-                        <img 
-                          src={note.images[0].startsWith('http') ? note.images[0] : `http://localhost:5000${note.images[0]}`} 
-                          alt={note.caption || 'Note image'} 
-                          style={{ 
-                            width: '100%', 
-                            height: '120px', 
-                            objectFit: 'cover',
-                            borderRadius: '8px'
-                          }} 
-                        />
-                      ) : (
-                        // Multiple images - display as grid
-                        <Box sx={{ 
-                          display: 'grid', 
-                          gridTemplateColumns: note.images.length === 2 ? '1fr 1fr' : 'repeat(2, 1fr)',
-                          gap: 1,
-                          mb: 1
-                        }}>
-                          {note.images.map((image, index) => (
-                            <img 
-                              key={index}
-                              src={image.startsWith('http') ? image : `http://localhost:5000${image}`} 
-                              alt={`${note.caption || 'Note image'} ${index + 1}`} 
-                              style={{ 
-                                width: '100%', 
-                                height: note.images.length === 2 ? '120px' : '80px',
-                                objectFit: 'cover',
-                                borderRadius: '8px'
-                              }} 
-                            />
-                          ))}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2.5 }}>
+          {error}
+        </Alert>
+      )}
+
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : notes.length === 0 ? (
+        <EmptyState
+          icon={<NoteIcon />}
+          title="Belum ada nota pertemuan"
+          description="Tambahkan nota pertama untuk merekod perjumpaan atau gambar bersama pelanggan ini."
+          action={
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => navigate(`/customer-add-note/${id}`)}
+            >
+              Tambah Nota
+            </Button>
+          }
+        />
+      ) : (
+        <Grid container spacing={2.5}>
+          {notes.map((note) => {
+            const images = Array.isArray(note.images) ? note.images : []
+            const authorName = note.user
+              ? [note.user.firstName, note.user.lastName].filter(Boolean).join(' ') ||
+                note.user.email ||
+                'Pengguna'
+              : null
+
+            return (
+              <Grid item xs={12} md={6} key={note.id}>
+                <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                  <CardContent sx={{ flex: 1, p: 2.5 }}>
+                    {/* Author & Actions Header */}
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        mb: 1.5,
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                        <Avatar sx={{ width: 32, height: 32, bgcolor: 'brand.50', color: 'primary.main', fontSize: 13 }}>
+                          {authorName ? authorName.charAt(0).toUpperCase() : 'N'}
+                        </Avatar>
+                        <Box>
+                          <Typography variant="subtitle2" sx={{ lineHeight: 1.2 }}>
+                            {authorName || 'Catatan'}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {new Date(note.created_at).toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </Typography>
                         </Box>
+                      </Box>
+
+                      {currentUser && note.userId === currentUser.id && (
+                        <Tooltip title="Padam nota">
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => setDeleteId(note.id)}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                       )}
                     </Box>
-                  )}
-                  <Paper sx={{ 
-                    p: 2, 
-                    backgroundColor: 'background.paper',
-                    borderBottom: '1px solid',
-                    borderColor: 'divider'
-                  }}>
-                    {note.caption && (
-                      <Typography variant="subtitle2" sx={{ fontSize: '14px', fontWeight: 600, mb: 1 }}>
+
+                    {note.caption && note.caption !== '-' && (
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.75 }}>
                         {note.caption}
                       </Typography>
                     )}
-                    <Typography variant="body2" sx={{ fontSize: '14px', lineHeight: 1.4 }}>
-                      {note.note}
-                    </Typography>
-                  </Paper>
-                  
-{/* User Info */}
-{note.user && (
-<Box sx={{ 
-display: 'flex', 
-alignItems: 'center', 
-justifyContent: 'space-between',
-gap: 1,
-mt: 1,
-mb: 0.5
-}}>
-<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-<Avatar sx={{ width: 24, height: 24, fontSize: '12px' }}>
-{note.user.firstName ? note.user.firstName.charAt(0).toUpperCase() : 'U'}
-</Avatar>
-<Typography variant="caption" sx={{ 
-fontSize: '12px', 
-color: 'text.secondary',
-fontWeight: 500
-}}>
-{note.user.firstName && note.user.lastName 
-? `${note.user.firstName} ${note.user.lastName}`
-: note.user.firstName || note.user.email || 'Unknown User'
-}
-</Typography>
-</Box>
-                      
-{/* Delete button for note owner */}
-{currentUser && note.userId === currentUser.id && (
-<IconButton 
-size="small" 
-onClick={() => handleDeleteNote(note.id)}
-sx={{ 
-p: 0.5,
-'&:hover': { backgroundColor: 'error.light' }
-}}
->
-<DeleteIcon sx={{ fontSize: '16px', color: 'error.main' }} />
-</IconButton>
-)}
-</Box>
-)}
 
-<Typography variant="caption" sx={{ 
-fontSize: '12px', 
-color: 'text.secondary',
-display: 'block'
-}}>
-{new Date(note.created_at).toLocaleDateString('id-ID', {
-day: 'numeric',
-month: 'long',
-year: 'numeric',
-hour: '2-digit',
-minute: '2-digit'
-})}
-</Typography>
-</Box>
-</Box>
-)) : (
-              <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography variant="body2" color="text.secondary">
-                  No notes yet for this customer
-                </Typography>
-              </Box>
+                    {note.note && (
+                      <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line', mb: images.length > 0 ? 2 : 0 }}>
+                        {note.note}
+                      </Typography>
+                    )}
+
+                    {images.length > 0 && (
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns: images.length === 1 ? '1fr' : 'repeat(2, 1fr)',
+                          gap: 1,
+                        }}
+                      >
+                        {images.map((img, idx) => {
+                          const src = resolveImageUrl(img)
+                          return (
+                            <Box
+                              key={idx}
+                              component="img"
+                              src={src}
+                              alt={`${note.caption || 'Gambar nota'} ${idx + 1}`}
+                              onClick={() => setPreviewImg(src)}
+                              sx={{
+                                width: '100%',
+                                height: images.length === 1 ? 200 : 120,
+                                objectFit: 'cover',
+                                borderRadius: 2,
+                                cursor: 'pointer',
+                                border: '1px solid',
+                                borderColor: 'divider',
+                              }}
+                            />
+                          )
+                        })}
+                      </Box>
+                    )}
+                  </CardContent>
+                </Card>
+              </Grid>
+            )
+          })}
+        </Grid>
+      )}
+
+      {/* Image Lightbox */}
+      <Dialog open={Boolean(previewImg)} onClose={() => setPreviewImg(null)} maxWidth="md">
+        <Box sx={{ position: 'relative', bgcolor: '#000' }}>
+          <IconButton
+            onClick={() => setPreviewImg(null)}
+            sx={{ position: 'absolute', top: 8, right: 8, color: '#fff', bgcolor: 'rgba(0,0,0,0.5)' }}
+          >
+            <CloseIcon />
+          </IconButton>
+          <DialogContent sx={{ p: 0 }}>
+            {previewImg && (
+              <Box
+                component="img"
+                src={previewImg}
+                alt="Pratonton"
+                sx={{ maxWidth: '100%', maxHeight: '80vh', display: 'block' }}
+              />
             )}
-          </Box>
+          </DialogContent>
         </Box>
+      </Dialog>
 
-        {/* Floating Action Button */}
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => navigate('/customer-add-note/'+id)}
-          sx={{
-            position: 'fixed',
-            bottom: 80,
-            right: 20,
-            borderRadius: '50%',
-            width: 56,
-            height: 56,
-            minWidth: 0,
-            zIndex: 1097
-          }}
-        >
-        </Button>
-
-       
-        {/* Home Indicator */}
-        <Box sx={{
-          position: 'fixed',
-          bottom: 8,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1101,
-          maxWidth: '390px',
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center'
-        }}>
-          <Box sx={{
-            width: '134px',
-            height: '5px',
-            backgroundColor: 'text.primary',
-            borderRadius: '100px',
-            opacity: 0.3,
-          }} />
-        </Box>
-      </Box>
-    </ThemeProvider>
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        title="Padam Nota"
+        description="Adakah anda pasti mahu memadam nota ini?"
+        confirmLabel="Padam"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteId(null)}
+      />
+    </Box>
   )
 }
 

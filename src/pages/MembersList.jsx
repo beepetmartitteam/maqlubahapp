@@ -1,38 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Grid,
+  MenuItem,
+  TextField,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
+import { Add as AddIcon } from "@mui/icons-material";
 import { memberAPI } from "../api/member";
-
-const useResponsive = () => {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-  return { isMobile };
-};
-
-/* ─── Design Tokens ─────────────────────────────────────── */
-const T = {
-  bg:        "#F7F8FA",
-  surface:   "#FFFFFF",
-  border:    "#EAEDF2",
-  text:      "#0F1117",
-  muted:     "#6B7280",
-  accent:    "#2563EB",
-  accentSoft:"#EFF4FF",
-  success:   "#16A34A",
-  successBg: "#F0FDF4",
-  warn:      "#D97706",
-  warnBg:    "#FFFBEB",
-  danger:    "#DC2626",
-  dangerBg:  "#FEF2F2",
-  radius:    "12px",
-  radiusSm:  "8px",
-  shadow:    "0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)",
-  shadowMd:  "0 4px 12px rgba(0,0,0,.08)",
-};
+import { PageHeader } from "../components/ui";
 
 const MALAYSIA_STATE_OPTIONS = [
   "PERLIS","KEDAH","P. PINANG","PERAK","SELANGOR","WP KL / PJ","WP LABUAN",
@@ -53,22 +38,17 @@ const INITIAL_MEMBERS = [
     unmarriedChildren: 2,
     currentJob: "Business Owner",
     companyName: "Ahmad Enterprise Sdn Bhd",
-    
-    // Section B - Life Information
     struggleUnderstanding: "Still searching for truth, believes struggle continues",
     familySituation: "Children in local schools, working on self-improvement",
     welfareStatus: "House in good condition, some debts from previous operations",
     fivePActivities: ["Business", "Agriculture"],
     complianceLevel: "Good understanding of fatwa compliance",
-    
-    // Section C - Assessment
     struggleAssessment: 4,
     familyManagementAssessment: 3,
     welfareAssessment: 3,
     fivePAssessment: 4,
     complianceAssessment: 3,
     summary: "Active member with good business background, working on family welfare improvement",
-    
     status: "active",
     joinDate: "2020-01-15",
     lastUpdated: "2024-05-10"
@@ -86,22 +66,17 @@ const INITIAL_MEMBERS = [
     unmarriedChildren: 3,
     currentJob: "Farmer",
     companyName: "Kampung Farm Enterprise",
-    
-    // Section B - Life Information
     struggleUnderstanding: "Strong belief in continuing the struggle",
     familySituation: "Children in primary and secondary school, family-oriented",
     welfareStatus: "Moderate living conditions, minimal debt",
     fivePActivities: ["Agriculture", "Livestock"],
     complianceLevel: "High compliance with religious guidelines",
-    
-    // Section C - Assessment
     struggleAssessment: 5,
     familyManagementAssessment: 4,
     welfareAssessment: 3,
     fivePAssessment: 5,
     complianceAssessment: 5,
     summary: "Dedicated farmer with strong religious commitment, good family management",
-    
     status: "active",
     joinDate: "2019-06-20",
     lastUpdated: "2024-05-08"
@@ -119,22 +94,17 @@ const INITIAL_MEMBERS = [
     unmarriedChildren: 1,
     currentJob: "Contractor",
     companyName: "Rashid Construction & Trading",
-    
-    // Section B - Life Information
     struggleUnderstanding: "Uncertain about current direction, seeking clarity",
     familySituation: "Mixed family situation, some children married and working",
     welfareStatus: "Good housing condition, significant debts from business",
     fivePActivities: ["Business", "Construction"],
     complianceLevel: "Moderate compliance, needs improvement",
-    
-    // Section C - Assessment
     struggleAssessment: 2,
     familyManagementAssessment: 3,
     welfareAssessment: 2,
     fivePAssessment: 3,
     complianceAssessment: 2,
     summary: "Experienced contractor facing financial challenges, needs guidance and support",
-    
     status: "inactive",
     joinDate: "2018-03-10",
     lastUpdated: "2024-04-15"
@@ -152,22 +122,17 @@ const INITIAL_MEMBERS = [
     unmarriedChildren: 2,
     currentJob: "Fisherman",
     companyName: "Zainal Fishing Enterprise",
-    
-    // Section B - Life Information
     struggleUnderstanding: "Committed to the cause, active participant",
     familySituation: "Stable family, children doing well in education",
     welfareStatus: "Basic living conditions, no significant debt",
     fivePActivities: ["Fishing", "Agriculture"],
     complianceLevel: "High level of compliance",
-    
-    // Section C - Assessment
     struggleAssessment: 4,
     familyManagementAssessment: 4,
     welfareAssessment: 3,
     fivePAssessment: 4,
     complianceAssessment: 4,
     summary: "Dedicated fisherman with strong family values and good compliance",
-    
     status: "active",
     joinDate: "2021-02-28",
     lastUpdated: "2024-05-12"
@@ -185,30 +150,28 @@ const INITIAL_MEMBERS = [
     unmarriedChildren: 3,
     currentJob: "Business Owner",
     companyName: "Ismail Trading Group",
-    
-    // Section B - Life Information
     struggleUnderstanding: "Very committed, strong leadership qualities",
     familySituation: "Large family, managing well despite challenges",
     welfareStatus: "Good living standards, some business-related debt",
     fivePActivities: ["Business", "Agriculture", "Livestock"],
     complianceLevel: "Excellent compliance and understanding",
-    
-    // Section C - Assessment
     struggleAssessment: 5,
     familyManagementAssessment: 4,
     welfareAssessment: 4,
     fivePAssessment: 5,
     complianceAssessment: 5,
     summary: "Strong leader with large family, excellent business acumen and high compliance",
-    
     status: "active",
     joinDate: "2017-11-15",
     lastUpdated: "2024-05-11"
   }
 ];
 
-const scoreColor = (s) => (s >= 4 ? T.success : s >= 3 ? T.warn : T.danger);
-const scoreBg = (s) => (s >= 4 ? T.successBg : s >= 3 ? T.warnBg : T.dangerBg);
+const scoreColor = (theme, s) =>
+  s >= 4 ? theme.palette.success.main : s >= 3 ? theme.palette.warning.main : theme.palette.error.main;
+const scoreBg = (theme, s) =>
+  s >= 4 ? theme.palette.success.light : s >= 3 ? theme.palette.warning.light : theme.palette.error.light;
+
 const fmtDate = (d) =>
   d
     ? new Date(d).toLocaleDateString("ms-MY", {
@@ -217,99 +180,22 @@ const fmtDate = (d) =>
         year: "numeric",
       })
     : "—";
+
 const statusMs = (s) => ({ active: "Aktif", inactive: "Tidak aktif", pending: "Menunggu" }[s] ?? s ?? "—");
-
-const Input = ({ value, onChange, type = "text", ...rest }) => (
-  <input
-    type={type}
-    value={value ?? ""}
-    onChange={onChange}
-    style={{
-      width: "100%",
-      padding: "9px 12px",
-      border: `1.5px solid ${T.border}`,
-      borderRadius: T.radiusSm,
-      fontSize: "14px",
-      color: T.text,
-      background: "#fff",
-      outline: "none",
-      boxSizing: "border-box",
-      transition: "border-color .15s",
-    }}
-    onFocus={(e) => (e.target.style.borderColor = T.accent)}
-    onBlur={(e) => (e.target.style.borderColor = T.border)}
-    {...rest}
-  />
-);
-
-const Select = ({ value, onChange, children }) => (
-  <select
-    value={value ?? ""}
-    onChange={onChange}
-    style={{
-      width: "100%",
-      padding: "9px 12px",
-      border: `1.5px solid ${T.border}`,
-      borderRadius: T.radiusSm,
-      fontSize: "14px",
-      color: T.text,
-      background: "#fff",
-      outline: "none",
-      boxSizing: "border-box",
-      appearance: "auto",
-    }}
-  >
-    {children}
-  </select>
-);
-
-const Btn = ({ children, onClick, variant = "primary", size = "md", style: extra = {}, disabled }) => {
-  const base = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "6px",
-    border: "none",
-    cursor: disabled ? "not-allowed" : "pointer",
-    fontFamily: "inherit",
-    fontWeight: 500,
-    borderRadius: T.radiusSm,
-    transition: "all .15s",
-    opacity: disabled ? 0.6 : 1,
-    ...extra,
-  };
-  const sizes = {
-    sm: { padding: "6px 12px", fontSize: "13px" },
-    md: { padding: "9px 18px", fontSize: "14px" },
-  };
-  const variants = {
-    primary: { background: T.accent, color: "#fff" },
-    ghost: { background: "transparent", color: T.muted, border: `1.5px solid ${T.border}` },
-    orange: { background: T.warnBg, color: T.warn, border: "1.5px solid #FDE68A" },
-  };
-  return (
-    <button onClick={onClick} style={{ ...base, ...sizes[size], ...variants[variant] }} disabled={disabled}>
-      {children}
-    </button>
-  );
-};
+const statusColor = (s) => ({ active: "success", inactive: "error", pending: "warning" }[s] || "default");
 
 const ScoreRing = ({ score }) => {
+  const theme = useTheme();
   const r = 18;
   const circ = 2 * Math.PI * r;
   const pct = (score / 5) * circ;
-  const col = scoreColor(score);
+  const col = scoreColor(theme, score);
   return (
     <svg width="52" height="52" style={{ flexShrink: 0 }}>
-      <circle cx="26" cy="26" r={r} fill="none" stroke={T.border} strokeWidth="4" />
+      <circle cx="26" cy="26" r={r} fill="none" stroke={theme.palette.divider} strokeWidth="4" />
       <circle
-        cx="26"
-        cy="26"
-        r={r}
-        fill="none"
-        stroke={col}
-        strokeWidth="4"
-        strokeDasharray={`${pct} ${circ}`}
-        strokeLinecap="round"
+        cx="26" cy="26" r={r} fill="none" stroke={col} strokeWidth="4"
+        strokeDasharray={`${pct} ${circ}`} strokeLinecap="round"
         transform="rotate(-90 26 26)"
         style={{ transition: "stroke-dasharray .4s ease" }}
       />
@@ -320,55 +206,15 @@ const ScoreRing = ({ score }) => {
   );
 };
 
-const EmptyState = ({ title, desc, actionLabel, onAction }) => (
-  <div
-    style={{
-      textAlign: "center",
-      padding: "40px 24px",
-      background: T.surface,
-      borderRadius: T.radius,
-      border: `1px solid ${T.border}`,
-      boxShadow: T.shadow,
-    }}
-  >
-    <div style={{ width: 64, height: 64, background: T.bg, borderRadius: "50%", margin: "0 auto 14px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26 }}>
-      👥
-    </div>
-    <div style={{ fontSize: "16px", color: T.text, fontWeight: 700, marginBottom: 8 }}>{title}</div>
-    {desc ? <div style={{ fontSize: "14px", color: T.muted, marginBottom: 18 }}>{desc}</div> : null}
-    {actionLabel ? <Btn onClick={onAction}>{actionLabel}</Btn> : null}
-  </div>
-);
-
-const LoadingBlock = ({ text = "Memuatkan…" }) => (
-  <div style={{ padding: 28, display: "flex", alignItems: "center", justifyContent: "center" }}>
-    <div style={{ textAlign: "center" }}>
-      <div
-        style={{
-          width: 42,
-          height: 42,
-          border: `3px solid ${T.border}`,
-          borderTopColor: T.accent,
-          borderRadius: "50%",
-          margin: "0 auto 14px",
-          animation: "spin 0.8s linear infinite",
-        }}
-      />
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-      <div style={{ color: T.muted, fontSize: "14px" }}>{text}</div>
-    </div>
-  </div>
-);
-
 function MembersList() {
-  const { isMobile } = useResponsive();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterState, setFilterState] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
-  const [hoveredId, setHoveredId] = useState(null);
   const navigate = useNavigate();
 
   const fetchMembers = useCallback(async () => {
@@ -377,7 +223,7 @@ function MembersList() {
       setError(null);
       const token = localStorage.getItem("token");
       const response = await memberAPI.getMembers(token);
-      
+
       if (response.success) {
         setMembers(response.data);
       } else {
@@ -393,17 +239,13 @@ function MembersList() {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      fetchMembers();
-    }, 0);
-    return () => clearTimeout(t);
+    fetchMembers();
   }, [fetchMembers]);
 
   const handleMemberClick = (member) => {
     navigate(`/member-detail/${member.id}`);
   };
 
-  // Filter members based on search and filters
   const filteredMembers = members.filter((member) => {
     const name = (member.husbandName || "").toLowerCase();
     const job = (member.currentJob || "").toLowerCase();
@@ -414,7 +256,7 @@ function MembersList() {
       job.includes(searchTerm.toLowerCase());
     const matchesState = !filterState || member.state === filterState;
     const matchesStatus = !filterStatus || member.status === filterStatus;
-    
+
     return matchesSearch && matchesState && matchesStatus;
   });
 
@@ -432,141 +274,113 @@ function MembersList() {
   }, [members]);
 
   return (
-    <div style={{ minHeight: "100vh", background: T.bg, fontFamily: "'Geist', 'Inter', sans-serif" }}>
-      <div style={{ background: T.surface, borderBottom: `1px solid ${T.border}`, position: "sticky", top: 0, zIndex: 100 }}>
-        <div
-          style={{
-            maxWidth: 1100,
-            margin: "0 auto",
-            padding: isMobile ? "0 16px" : "0 32px",
-            height: 60,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: "15px", fontWeight: 700, color: T.text }}>Pengurusan Ahli</div>
-            {!isMobile ? <div style={{ fontSize: "11px", color: T.muted, letterSpacing: "0.04em" }}>URUS PROFIL AHLI & MAKLUMAT KEAHLIAN</div> : null}
-          </div>
-          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-            <Btn variant="ghost" size="sm" onClick={() => navigate("/home")}>
-              ← Kembali
-            </Btn>
-            <Btn size="sm" onClick={() => navigate("/members/add")}>
-              + Daftar ahli
-            </Btn>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: isMobile ? "24px 16px" : "32px 32px" }}>
-        {error ? (
-          <div
-            style={{
-              background: T.warnBg,
-              border: "1px solid #FDE68A",
-              borderRadius: T.radius,
-              padding: "14px 16px",
-              boxShadow: T.shadow,
-              marginBottom: 16,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-            }}
+    <Box>
+      <PageHeader
+        title="Pengurusan Ahli"
+        subtitle="Urus profil ahli dan maklumat keahlian"
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => navigate("/members/add")}
           >
-            <div style={{ color: T.warn, fontSize: "14px", fontWeight: 600 }}>{error}</div>
-            <Btn variant="orange" size="sm" onClick={fetchMembers} disabled={loading}>
-              {loading ? "Memuatkan…" : "Cuba lagi"}
-            </Btn>
-          </div>
-        ) : null}
+            Daftar Ahli
+          </Button>
+        }
+      />
 
-        <div
-          style={{
-            background: T.surface,
-            borderRadius: T.radius,
-            border: `1px solid ${T.border}`,
-            boxShadow: T.shadow,
-            padding: isMobile ? "18px" : "22px",
-            marginBottom: 16,
-          }}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1.2fr 0.9fr 0.9fr", gap: 14 }}>
-            <div>
-              <div style={{ fontSize: "11px", fontWeight: 700, color: T.muted, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}>
-                Carian
-              </div>
-              <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Nama, telefon, pekerjaan…" />
-            </div>
-            <div>
-              <div style={{ fontSize: "11px", fontWeight: 700, color: T.muted, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}>
-                Negeri
-              </div>
-              <Select value={filterState} onChange={(e) => setFilterState(e.target.value)}>
-                <option value="">Semua negeri</option>
-                {stateOptions.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <div style={{ fontSize: "11px", fontWeight: 700, color: T.muted, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}>
-                Status
-              </div>
-              <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-                <option value="">Semua status</option>
-                <option value="active">Aktif</option>
-                <option value="inactive">Tidak aktif</option>
-                <option value="pending">Menunggu</option>
-              </Select>
-            </div>
-          </div>
-        </div>
+      <Box>
+        {error && (
+          <Alert severity="warning" sx={{ mb: 2 }}
+            action={
+              <Button color="inherit" size="small" onClick={fetchMembers} disabled={loading}>
+                {loading ? "Memuatkan…" : "Cuba lagi"}
+              </Button>
+            }>
+            {error}
+          </Alert>
+        )}
 
-        <div
-          style={{
-            background: T.surface,
-            borderRadius: T.radius,
-            border: `1px solid ${T.border}`,
-            boxShadow: T.shadow,
-            padding: isMobile ? "18px" : "22px",
-            marginBottom: 18,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-            <div style={{ fontSize: "14px", fontWeight: 700, color: T.muted, textTransform: "uppercase", letterSpacing: "0.07em" }}>Ringkasan</div>
-            <div style={{ fontSize: "12px", color: T.muted }}>
-              Dikemas kini: {members.length ? fmtDate(new Date().toISOString()) : "—"}
-            </div>
-          </div>
-          <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: 14 }}>
-            {[
-              { label: "Jumlah ahli", value: stats.total, color: T.accent },
-              { label: "Ahli aktif", value: stats.active, color: T.success },
-              { label: "Jumlah anak", value: stats.kids, color: T.warn },
-              { label: "Bilangan negeri", value: stats.states, color: T.text },
-            ].map((s) => (
-              <div key={s.label} style={{ padding: "14px 12px", background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
-                <div style={{ fontSize: "18px", fontWeight: 800, color: s.color }}>{s.value}</div>
-                <div style={{ fontSize: "12px", color: T.muted, marginTop: 2 }}>{s.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+        {/* Filters */}
+        <Card sx={{ mb: 2 }}>
+          <CardContent>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth label="Carian"
+                  placeholder="Nama, telefon, pekerjaan…"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={4}>
+                <TextField
+                  select fullWidth label="Negeri"
+                  value={filterState}
+                  onChange={(e) => setFilterState(e.target.value)}
+                >
+                  <MenuItem value="">Semua negeri</MenuItem>
+                  {stateOptions.map((s) => (
+                    <MenuItem key={s} value={s}>{s}</MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={12} sm={6} md={4}>
+                <TextField
+                  select fullWidth label="Status"
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                >
+                  <MenuItem value="">Semua status</MenuItem>
+                  <MenuItem value="active">Aktif</MenuItem>
+                  <MenuItem value="inactive">Tidak aktif</MenuItem>
+                  <MenuItem value="pending">Menunggu</MenuItem>
+                </TextField>
+              </Grid>
+            </Grid>
+          </CardContent>
+        </Card>
 
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 16 }}>
-          {loading ? (
-            <div style={{ gridColumn: "1 / -1" }}>
-              <LoadingBlock text="Memuatkan senarai ahli…" />
-            </div>
-          ) : (
-            filteredMembers.map((member) => {
+        {/* Stats */}
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1.5, flexWrap: "wrap", mb: 1.5 }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.07em" }}>
+                Ringkasan
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Dikemas kini: {members.length ? fmtDate(new Date().toISOString()) : "—"}
+              </Typography>
+            </Box>
+            <Grid container spacing={2}>
+              {[
+                { label: "Jumlah ahli", value: stats.total, color: "primary.main" },
+                { label: "Ahli aktif", value: stats.active, color: "success.main" },
+                { label: "Jumlah anak", value: stats.kids, color: "warning.main" },
+                { label: "Bilangan negeri", value: stats.states, color: "text.primary" },
+              ].map((s) => (
+                <Grid item xs={6} md={3} key={s.label}>
+                  <Box sx={{
+                    p: 1.5, bgcolor: "background.default", borderRadius: 1,
+                    border: "1px solid", borderColor: "divider",
+                  }}>
+                    <Typography sx={{ fontSize: 18, fontWeight: 800, color: s.color }}>{s.value}</Typography>
+                    <Typography variant="caption" color="text.secondary">{s.label}</Typography>
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </CardContent>
+        </Card>
+
+        {/* Member cards */}
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <Grid container spacing={2}>
+            {filteredMembers.map((member) => {
               const avg = Math.round(
                 ((member.struggleAssessment ?? 0) +
                   (member.familyManagementAssessment ?? 0) +
@@ -575,153 +389,132 @@ function MembersList() {
                   (member.complianceAssessment ?? 0)) /
                   5
               );
-              const hovered = hoveredId === member.id;
-              const statusVariant =
-                member.status === "active"
-                  ? { bg: T.successBg, color: T.success, border: "#BBF7D0" }
-                  : member.status === "pending"
-                    ? { bg: T.warnBg, color: T.warn, border: "#FDE68A" }
-                    : { bg: T.dangerBg, color: T.danger, border: "#FECACA" };
 
               return (
-                <div
-                  key={member.id}
-                  onClick={() => handleMemberClick(member)}
-                  onMouseEnter={() => setHoveredId(member.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  style={{
-                    background: T.surface,
-                    borderRadius: T.radius,
-                    border: `1px solid ${T.border}`,
-                    boxShadow: hovered ? T.shadowMd : T.shadow,
-                    padding: isMobile ? "18px" : "20px",
-                    cursor: "pointer",
-                    position: "relative",
-                    overflow: "hidden",
-                    transition: "box-shadow .15s, transform .15s",
-                    transform: hovered ? "translateY(-1px)" : "translateY(0)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-                        <div style={{ fontSize: "16px", fontWeight: 800, color: T.text, lineHeight: 1.2, wordBreak: "break-word" }}>
-                          {member.husbandName || "—"}
-                        </div>
-                        <span
-                          style={{
-                            padding: "3px 10px",
-                            borderRadius: 99,
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            background: statusVariant.bg,
-                            color: statusVariant.color,
-                            border: `1px solid ${statusVariant.border}`,
-                          }}
-                        >
-                          {statusMs(member.status)}
-                        </span>
-                      </div>
-                      <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
-                        {[member.currentJob, [member.district, member.state].filter(Boolean).join(", "), member.phone]
-                          .filter(Boolean)
-                          .map((v, i) => (
-                            <span key={i} style={{ fontSize: "13px", color: T.muted }}>
-                              {v}
-                            </span>
-                          ))}
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-                      <ScoreRing score={avg} />
-                      {!isMobile ? (
-                        <div style={{ textAlign: "right" }}>
-                          <div style={{ fontSize: "12px", color: T.muted, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>Purata</div>
-                          <div style={{ fontSize: "16px", fontWeight: 800, color: scoreColor(avg) }}>{avg}/5</div>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, marginTop: 16 }}>
-                    {[
-                      { label: "Umur", value: member.age != null ? `${member.age} thn` : "—" },
-                      { label: "Isteri", value: (member.wives ?? []).filter(Boolean).length || "—" },
-                      { label: "Anak", value: (member.marriedChildren ?? 0) + (member.unmarriedChildren ?? 0) },
-                    ].map((it) => (
-                      <div key={it.label} style={{ padding: "10px 12px", background: T.bg, borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
-                        <div style={{ fontSize: "11px", fontWeight: 700, color: T.muted, letterSpacing: "0.06em", textTransform: "uppercase" }}>{it.label}</div>
-                        <div style={{ marginTop: 4, fontSize: "14px", fontWeight: 700, color: T.text }}>{it.value}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {[
-                      { label: "Perjuangan", v: member.struggleAssessment ?? 0 },
-                      { label: "Keluarga", v: member.familyManagementAssessment ?? 0 },
-                      { label: "Kebajikan", v: member.welfareAssessment ?? 0 },
-                      { label: "5P", v: member.fivePAssessment ?? 0 },
-                      { label: "Pematuhan", v: member.complianceAssessment ?? 0 },
-                    ].map((s) => (
-                      <span
-                        key={s.label}
-                        style={{
-                          padding: "5px 10px",
-                          borderRadius: 99,
-                          fontSize: "12px",
-                          fontWeight: 700,
-                          background: scoreBg(s.v),
-                          color: scoreColor(s.v),
-                          border: `1px solid ${T.border}`,
-                        }}
-                      >
-                        {s.label}: {s.v}/5
-                      </span>
-                    ))}
-                  </div>
-
-                  <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "12px", color: T.muted }}>Sertai: {fmtDate(member.joinDate)}</span>
-                    <span style={{ fontSize: "12px", color: T.muted }}>Kemaskini: {fmtDate(member.lastUpdated)}</span>
-                  </div>
-
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      background: "rgba(37, 99, 235, 0.08)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      opacity: hovered ? 1 : 0,
-                      transition: "opacity .15s",
-                      pointerEvents: "none",
+                <Grid item xs={12} md={6} key={member.id}>
+                  <Card
+                    onClick={() => handleMemberClick(member)}
+                    sx={{
+                      height: "100%", cursor: "pointer",
+                      transition: "transform .15s, box-shadow .15s",
+                      "&:hover": { transform: "translateY(-2px)", boxShadow: 3 },
                     }}
                   >
-                    <div style={{ background: T.accent, color: "#fff", padding: "10px 18px", borderRadius: T.radiusSm, fontSize: "14px", fontWeight: 700 }}>
-                      Lihat butiran
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                    <CardContent sx={{ p: { xs: 2.25, md: 2.5 }, "&:last-child": { pb: { xs: 2.25, md: 2.5 } } }}>
+                      <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 1.5 }}>
+                        <Box sx={{ minWidth: 0 }}>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap", mb: 0.5 }}>
+                            <Typography sx={{ fontSize: 16, fontWeight: 800, lineHeight: 1.2, wordBreak: "break-word" }}>
+                              {member.husbandName || "—"}
+                            </Typography>
+                            <Chip
+                              label={statusMs(member.status)}
+                              color={statusColor(member.status)}
+                              size="small"
+                              sx={{ fontWeight: 700 }}
+                            />
+                          </Box>
+                          <Box sx={{ display: "flex", gap: 1.75, flexWrap: "wrap" }}>
+                            {[member.currentJob, [member.district, member.state].filter(Boolean).join(", "), member.phone]
+                              .filter(Boolean)
+                              .map((v, i) => (
+                                <Typography key={i} variant="body2" color="text.secondary">{v}</Typography>
+                              ))}
+                          </Box>
+                        </Box>
 
-        {!loading && filteredMembers.length === 0 ? (
-          <div style={{ marginTop: 16 }}>
-            <EmptyState
-              title="Tiada ahli dijumpai"
-              desc={searchTerm || filterState || filterStatus ? "Cuba laraskan penapis atau kata carian." : "Mula dengan mendaftarkan ahli pertama."}
-              actionLabel="Daftar ahli"
-              onAction={() => navigate("/members/add")}
-            />
-          </div>
-        ) : null}
-      </div>
-    </div>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexShrink: 0 }}>
+                          <ScoreRing score={avg} />
+                          {!isMobile && (
+                            <Box sx={{ textAlign: "right" }}>
+                              <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                                Purata
+                              </Typography>
+                              <Typography sx={{ fontSize: 16, fontWeight: 800, color: scoreColor(theme, avg) }}>
+                                {avg}/5
+                              </Typography>
+                            </Box>
+                          )}
+                        </Box>
+                      </Box>
+
+                      <Grid container spacing={1.5} sx={{ mt: 1.5 }}>
+                        {[
+                          { label: "Umur", value: member.age != null ? `${member.age} thn` : "—" },
+                          { label: "Isteri", value: (member.wives ?? []).filter(Boolean).length || "—" },
+                          { label: "Anak", value: (member.marriedChildren ?? 0) + (member.unmarriedChildren ?? 0) },
+                        ].map((it) => (
+                          <Grid item xs={4} key={it.label}>
+                            <Box sx={{
+                              p: 1.25, bgcolor: "background.default", borderRadius: 1,
+                              border: "1px solid", borderColor: "divider",
+                            }}>
+                              <Typography sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                                {it.label}
+                              </Typography>
+                              <Typography sx={{ mt: 0.5, fontSize: 14, fontWeight: 700 }}>{it.value}</Typography>
+                            </Box>
+                          </Grid>
+                        ))}
+                      </Grid>
+
+                      <Box sx={{ mt: 1.5, display: "flex", gap: 1, flexWrap: "wrap" }}>
+                        {[
+                          { label: "Perjuangan", v: member.struggleAssessment ?? 0 },
+                          { label: "Keluarga", v: member.familyManagementAssessment ?? 0 },
+                          { label: "Kebajikan", v: member.welfareAssessment ?? 0 },
+                          { label: "5P", v: member.fivePAssessment ?? 0 },
+                          { label: "Pematuhan", v: member.complianceAssessment ?? 0 },
+                        ].map((s) => (
+                          <Chip
+                            key={s.label}
+                            label={`${s.label}: ${s.v}/5`}
+                            size="small"
+                            sx={{
+                              fontWeight: 700, fontSize: 12,
+                              color: scoreColor(theme, s.v),
+                              bgcolor: scoreBg(theme, s.v),
+                              border: "1px solid",
+                              borderColor: "divider",
+                            }}
+                          />
+                        ))}
+                      </Box>
+
+                      <Box sx={{ mt: 1.75, display: "flex", justifyContent: "space-between", gap: 1.25, flexWrap: "wrap" }}>
+                        <Typography variant="caption" color="text.secondary">
+                          Sertai: {fmtDate(member.joinDate)}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Kemaskini: {fmtDate(member.lastUpdated)}
+                        </Typography>
+                      </Box>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              );
+            })}
+          </Grid>
+        )}
+
+        {!loading && filteredMembers.length === 0 && (
+          <Card sx={{ mt: 2 }}>
+            <CardContent sx={{ textAlign: "center", py: 5 }}>
+              <Typography sx={{ fontSize: 40, mb: 1 }}>👥</Typography>
+              <Typography variant="h6" sx={{ mb: 0.5 }}>Tiada ahli dijumpai</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+                {searchTerm || filterState || filterStatus
+                  ? "Cuba laraskan penapis atau kata carian."
+                  : "Mula dengan mendaftarkan ahli pertama."}
+              </Typography>
+              <Button variant="contained" onClick={() => navigate("/members/add")}>
+                Daftar ahli
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </Box>
+    </Box>
   );
 }
 

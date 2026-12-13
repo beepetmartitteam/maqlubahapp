@@ -61,18 +61,9 @@ module.exports = (sequelize) => {
     createdAt: 'created_at',
     updatedAt: 'updated_at',
     indexes: [
-      {
-        fields: ['month', 'week', 'year'],
-        name: 'idx_month_week_year'
-      },
-      {
-        fields: ['status'],
-        name: 'idx_status'
-      },
-      {
-        fields: ['record_date'],
-        name: 'idx_record_date'
-      }
+      { fields: ['month', 'week', 'year'], name: 'idx_month_week_year' },
+      { fields: ['status'], name: 'idx_status' },
+      { fields: ['record_date'], name: 'idx_record_date' }
     ]
   });
 
@@ -102,13 +93,21 @@ module.exports = (sequelize) => {
     },
     ahliId: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
       field: 'ahli_id',
-      comment: 'Reference to ahli table',
-      references: {
-        model: 'ahlis',
-        key: 'id'
-      }
+      comment: 'Optional legacy reference to ahli table'
+    },
+    memberId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'member_id',
+      comment: 'Reference to jualan_group_members'
+    },
+    memberName: {
+      type: DataTypes.STRING(150),
+      allowNull: true,
+      field: 'member_name',
+      comment: 'Member name snapshot'
     },
     amount: {
       type: DataTypes.DECIMAL(10, 2),
@@ -123,18 +122,9 @@ module.exports = (sequelize) => {
     createdAt: 'created_at',
     updatedAt: 'updated_at',
     indexes: [
-      {
-        fields: ['record_id'],
-        name: 'idx_record_id'
-      },
-      {
-        fields: ['folder_id'],
-        name: 'idx_folder_id'
-      },
-      {
-        fields: ['ahli_id'],
-        name: 'idx_ahli_id'
-      }
+      { fields: ['record_id'], name: 'idx_record_id' },
+      { fields: ['folder_id'], name: 'idx_folder_id' },
+      { fields: ['ahli_id'], name: 'idx_ahli_id' }
     ]
   });
 
@@ -142,17 +132,36 @@ module.exports = (sequelize) => {
     id: {
       type: DataTypes.STRING(20),
       primaryKey: true,
-      comment: 'Folder ID (S13, MKN, etc.)'
+      comment: 'Folder ID (K1, K2, etc.)'
     },
     label: {
       type: DataTypes.STRING(100),
       allowNull: false,
-      comment: 'Folder display name with emoji'
+      comment: 'Folder display name'
     },
     color: {
       type: DataTypes.STRING(7),
       allowNull: false,
+      defaultValue: '#0F6E56',
       comment: 'Folder color code'
+    },
+    leaderName: {
+      type: DataTypes.STRING(150),
+      allowNull: true,
+      field: 'leader_name',
+      comment: 'Display name of the group leader'
+    },
+    leaderUserId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'leader_user_id',
+      comment: 'User ID of the group leader'
+    },
+    sortOrder: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      field: 'sort_order'
     }
   }, {
     tableName: 'folders',
@@ -161,7 +170,43 @@ module.exports = (sequelize) => {
     updatedAt: 'updated_at'
   });
 
-  // Define associations
+  const JualanGroupMember = sequelize.define('JualanGroupMember', {
+    id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true
+    },
+    folderId: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      field: 'folder_id'
+    },
+    name: {
+      type: DataTypes.STRING(150),
+      allowNull: false
+    },
+    isLeader: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      field: 'is_leader'
+    },
+    sortOrder: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      field: 'sort_order'
+    }
+  }, {
+    tableName: 'jualan_group_members',
+    timestamps: true,
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
+    indexes: [
+      { fields: ['folder_id'], name: 'idx_jgm_folder_id' }
+    ]
+  });
+
   JualanSabunRecord.hasMany(JualanSabunDetail, {
     foreignKey: 'recordId',
     as: 'details',
@@ -173,14 +218,14 @@ module.exports = (sequelize) => {
     as: 'record'
   });
 
-  
-  Folder.hasMany(JualanSabunRecord, {
+  Folder.hasMany(JualanGroupMember, {
     foreignKey: 'folderId',
     sourceKey: 'id',
-    as: 'records'
+    as: 'members',
+    onDelete: 'CASCADE'
   });
 
-  JualanSabunRecord.belongsTo(Folder, {
+  JualanGroupMember.belongsTo(Folder, {
     foreignKey: 'folderId',
     targetKey: 'id',
     as: 'folder'
@@ -189,6 +234,7 @@ module.exports = (sequelize) => {
   return {
     JualanSabunRecord,
     JualanSabunDetail,
-    Folder
+    Folder,
+    JualanGroupMember
   };
 };

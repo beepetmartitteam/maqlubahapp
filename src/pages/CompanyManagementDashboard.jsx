@@ -1,6 +1,27 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Grid,
+  Paper,
+  Typography,
+} from "@mui/material";
+import {
+  Apartment as CompaniesIcon,
+  Groups as StaffIcon,
+  Assignment as PlansIcon,
+  AttachMoney as RevenueIcon,
+  CheckCircleOutline as ActiveIcon,
+} from "@mui/icons-material";
 import { companyManagementAPI } from "../api/company-management";
+import { PageHeader, ModuleTabs, StatCard } from "../components/ui";
+import { COMPANY_TABS } from "../config/navigation";
 
 const CompanyManagementDashboard = () => {
   const [companies, setCompanies] = useState([]);
@@ -15,7 +36,7 @@ const CompanyManagementDashboard = () => {
     activeCompanies: 0,
     plansByStatus: { planning: 0, 'in-progress': 0, completed: 0 },
     companiesByIndustry: {},
-    recentActivity: []
+    recentActivity: [],
   });
 
   const navigate = useNavigate();
@@ -29,34 +50,25 @@ const CompanyManagementDashboard = () => {
       setLoading(true);
       setError(null);
       const response = await companyManagementAPI.getDashboardData();
-      
+
       if (response && response.success) {
         const dashboardData = response.data;
-        
-        try {
-          setCompanies(dashboardData.companies || []);
-          
-          // Set stats directly from backend
-          setStats({
-            totalCompanies: dashboardData.overview?.totalCompanies || 0,
-            totalStaff: dashboardData.overview?.totalStaff || 0,
-            totalPlans: dashboardData.overview?.totalPlans || 0,
-            totalRevenue: dashboardData.overview?.totalRevenue || 0,
-            averageGrowth: dashboardData.overview?.averageGrowth || 0,
-            activeCompanies: dashboardData.overview?.activeCompanies || 0,
-            plansByStatus: dashboardData.charts?.plansByStatus || {},
-            companiesByIndustry: dashboardData.charts?.companiesByIndustry || {},
-            recentActivity: dashboardData.recentActivity || []
-          });
-        } catch (statsError) {
-          console.error('Error setting stats:', statsError);
-          setError('Error processing dashboard data');
-        }
+        setCompanies(dashboardData.companies || []);
+        setStats({
+          totalCompanies: dashboardData.overview?.totalCompanies || 0,
+          totalStaff: dashboardData.overview?.totalStaff || 0,
+          totalPlans: dashboardData.overview?.totalPlans || 0,
+          totalRevenue: dashboardData.overview?.totalRevenue || 0,
+          averageGrowth: dashboardData.overview?.averageGrowth || 0,
+          activeCompanies: dashboardData.overview?.activeCompanies || 0,
+          plansByStatus: dashboardData.charts?.plansByStatus || {},
+          companiesByIndustry: dashboardData.charts?.companiesByIndustry || {},
+          recentActivity: dashboardData.recentActivity || [],
+        });
       } else {
         setError('Failed to load dashboard data');
       }
     } catch (err) {
-      console.error('Dashboard error:', err);
       setError('Error loading dashboard data');
     } finally {
       setLoading(false);
@@ -65,498 +77,182 @@ const CompanyManagementDashboard = () => {
 
   const getStatusColor = (status) => {
     const colors = {
-      'active': '#4caf50',
-      'inactive': '#f44336',
-      'pending': '#ff9800',
-      'planning': '#2196f3',
-      'in-progress': '#ff9800',
-      'completed': '#4caf50'
+      'active': '#4caf50', 'inactive': '#f44336', 'pending': '#ff9800',
+      'planning': '#2196f3', 'in-progress': '#ff9800', 'completed': '#4caf50',
     };
     return colors[status] || '#666';
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-MY', {
-      style: 'currency',
-      currency: 'MYR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('en-MY', {
+      style: 'currency', currency: 'MYR',
+      minimumFractionDigits: 0, maximumFractionDigits: 0,
     }).format(amount);
-  };
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-MY', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+  const formatDate = (dateString) =>
+    new Date(dateString).toLocaleDateString('en-MY', {
+      day: 'numeric', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit',
     });
-  };
 
   if (loading) {
     return (
-      <div style={{ 
-        minHeight: "100vh", 
-        backgroundColor: "#f8f9fa", 
-        display: "flex", 
-        alignItems: "center", 
-        justifyContent: "center",
-        fontFamily: "'DM Sans', sans-serif"
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "48px", marginBottom: "16px" }}>⏳</div>
-          <h3 style={{ margin: "0 0 8px 0", fontSize: "20px", fontWeight: 600, color: "#333" }}>
-            Loading Dashboard...
-          </h3>
-          <p style={{ margin: 0, fontSize: "14px", color: "#666" }}>
-            Please wait while we fetch dashboard data
-          </p>
-        </div>
-      </div>
+      <Box sx={{ py: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Box sx={{ textAlign: "center" }}>
+          <CircularProgress size={40} sx={{ mb: 2 }} />
+          <Typography color="text.secondary">Memuatkan Dashboard…</Typography>
+        </Box>
+      </Box>
     );
   }
 
   if (error) {
     return (
-      <div style={{ 
-        minHeight: "100vh", 
-        backgroundColor: "#f8f9fa", 
-        display: "flex", 
-        alignItems: "center", 
-        justifyContent: "center",
-        fontFamily: "'DM Sans', sans-serif"
-      }}>
-        <div style={{ textAlign: "center", padding: "40px", backgroundColor: "#ffebee", borderRadius: "8px" }}>
-          <div style={{ fontSize: "18px", color: "#f44336", marginBottom: "16px" }}>{error}</div>
-          <button 
-            onClick={fetchDashboardData}
-            style={{
-              padding: "10px 20px",
-              backgroundColor: "#f44336",
-              color: "white",
-              border: "none",
-              borderRadius: "4px",
-              cursor: "pointer"
-            }}
-          >
-            Retry
-          </button>
-        </div>
-      </div>
+      <Box>
+        <PageHeader title="Pengurusan Syarikat" tabs={<ModuleTabs items={COMPANY_TABS} />} />
+        <Paper sx={{ p: 4, textAlign: "center", maxWidth: 420, mx: "auto" }}>
+          <Typography color="error" sx={{ mb: 2 }}>{error}</Typography>
+          <Button variant="contained" onClick={fetchDashboardData}>Cuba Lagi</Button>
+        </Paper>
+      </Box>
     );
   }
 
+  const statCards = [
+    { label: "Jumlah Syarikat", value: stats.totalCompanies, sub: `${stats.activeCompanies} aktif`, icon: <CompaniesIcon fontSize="small" />, color: "info.main", softBg: "info.light", onClick: () => navigate('/company-management') },
+    { label: "Jumlah Staf", value: stats.totalStaff, sub: "Semua syarikat", icon: <StaffIcon fontSize="small" />, color: "success.main", softBg: "success.light", onClick: () => navigate('/company-management-staff') },
+    { label: "Pelan Perniagaan", value: stats.totalPlans, sub: "Pelan aktif", icon: <PlansIcon fontSize="small" />, color: "warning.main", softBg: "warning.light", onClick: () => navigate('/company-management-plans') },
+    { label: "Jumlah Hasil", value: formatCurrency(stats.totalRevenue), sub: `Purata pertumbuhan: ${stats.averageGrowth}%`, icon: <RevenueIcon fontSize="small" />, color: "primary.main", softBg: "brand.50" },
+    { label: "Syarikat Aktif", value: stats.activeCompanies, sub: "Sedang beroperasi", icon: <ActiveIcon fontSize="small" />, color: "success.main", softBg: "success.light" },
+  ];
+
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#f8f9fa", fontFamily: "'DM Sans', sans-serif" }}>
-      
-      {/* Header */}
-      <header style={{ 
-        background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)", 
-        padding: "52px 24px", 
-        borderBottom: "none",
-        boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
-        position: "relative",
-        overflow: "hidden"
-      }}>
-        <div style={{ 
-          position: "absolute",
-          top: 0,
-          right: 0,
-          width: "300px",
-          height: "100%",
-          background: "linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)",
-          clipPath: "polygon(100% 0, 0 0, 100% 100%)"
-        }}></div>
-        
-        <div style={{ 
-          display: "flex", 
-          justifyContent: "space-between", 
-          alignItems: "center",
-          maxWidth: "1200px",
-          margin: "0 auto",
-          position: "relative",
-          zIndex: 1
-        }}>
-          <div style={{ maxWidth: "600px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-              <div style={{
-                width: "48px",
-                height: "48px",
-                backgroundColor: "rgba(255,255,255,0.2)",
-                borderRadius: "12px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "24px"
-              }}>
-                📊
-              </div>
-              <h1 style={{ 
-                margin: 0, 
-                fontSize: "28px", 
-                fontWeight: 700, 
-                color: "white",
-                letterSpacing: "-0.5px"
-              }}>
-                Company Management Dashboard
-              </h1>
-            </div>
-            <p style={{ 
-              margin: 0, 
-              fontSize: "16px", 
-              color: "rgba(255,255,255,0.9)",
-              lineHeight: 1.5,
-              maxWidth: "500px"
-            }}>
-              Real-time overview of all companies, strategic plans, and comprehensive performance metrics
-            </p>
-            <div style={{ display: "flex", gap: "16px", marginTop: "16px" }}>
-                 <button
-            onClick={() => navigate('/home')}
-            style={{
-              backgroundColor: "transparent",
-              color: "white",
-              border: "1px solid rgba(255,255,255,0.3)",
-              padding: "12px 30px",
-              borderRadius: "8px",
-              fontSize: "14px",
-              fontWeight: 500,
-              cursor: "pointer"
-            }}
-          >
-            ← 
-          </button>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <div style={{
-                  width: "8px",
-                  height: "8px",
-                  backgroundColor: "#4caf50",
-                  borderRadius: "50%"
-                }}></div>
-                <span style={{ fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
-                  Live Data
-                </span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <span style={{ fontSize: "14px", color: "rgba(255,255,255,0.8)" }}>
-                  Last updated: {new Date().toLocaleTimeString()}
-                </span>
-              </div>
-            </div>
-          </div>
-       
-        </div>
-      </header>
-      
-      <style jsx>{`
-        @keyframes pulse {
-          0% {
-            opacity: 1;
-            transform: scale(1);
-          }
-          50% {
-            opacity: 0.5;
-            transform: scale(1.2);
-          }
-          100% {
-            opacity: 1;
-            transform: scale(1);
-          }
+    <Box>
+      <PageHeader
+        title="Pengurusan Syarikat"
+        subtitle="Gambaran keseluruhan syarikat, staf dan pelan perniagaan"
+        tabs={<ModuleTabs items={COMPANY_TABS} />}
+        badge={
+          <Chip
+            label={`Dikemas kini ${new Date().toLocaleTimeString()}`}
+            size="small"
+            sx={{ bgcolor: "brand.50", color: "primary.main" }}
+          />
         }
-      `}</style>
+      />
 
       {/* Stats Cards */}
-      <div style={{ 
-        display: "grid", 
-        gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", 
-        gap: "20px", 
-        marginBottom: "32px", 
-        padding: "40px 24px"
-      }}>
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-          cursor: "pointer",
-          transition: "all 0.3s ease"
-        }} onClick={() => navigate('/company-management')}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-            <div style={{
-              width: "32px",
-              height: "32px",
-              backgroundColor: "#e3f2fd",
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "18px"
-            }}>
-              🏢
-            </div>
-            <div style={{ fontSize: "14px", color: "#666" }}>Total Companies</div>
-          </div>
-          <div style={{ fontSize: "32px", fontWeight: "bold", color: "#2196f3" }}>{stats.totalCompanies}</div>
-          <div style={{ fontSize: "12px", color: "#4caf50", marginTop: "4px" }}>
-            {stats.activeCompanies} active
-          </div>
-        </div>
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        {statCards.map(s => (
+          <Grid item xs={12} sm={6} md={4} key={s.label}>
+            <StatCard
+              label={s.label}
+              value={s.value}
+              sub={s.sub}
+              icon={s.icon}
+              color={s.color}
+              softBg={s.softBg}
+              onClick={s.onClick}
+            />
+          </Grid>
+        ))}
+      </Grid>
 
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-          cursor: "pointer",
-          transition: "all 0.3s ease"
-        }} onClick={() => navigate('/company-management-staff')}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-            <div style={{
-              width: "32px",
-              height: "32px",
-              backgroundColor: "#e8f5e8",
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "18px"
-            }}>
-              👥
-            </div>
-            <div style={{ fontSize: "14px", color: "#666" }}>Total Staff</div>
-          </div>
-          <div style={{ fontSize: "32px", fontWeight: "bold", color: "#4caf50" }}>{stats.totalStaff}</div>
-          <div style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
-            Across all companies
-          </div>
-        </div>
+        {/* Charts */}
+        <Grid container spacing={3} sx={{ mb: 4 }}>
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" sx={{ mb: 2 }}>📊 Plans by Status</Typography>
+                {Object.entries(stats.plansByStatus).map(([status, count]) => (
+                  <Box key={status} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Box sx={{ width: 12, height: 12, borderRadius: "50%", bgcolor: getStatusColor(status) }} />
+                      <Typography variant="body2" sx={{ textTransform: "capitalize" }}>
+                        {status.replace('-', ' ')}
+                      </Typography>
+                    </Box>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{count}</Typography>
+                  </Box>
+                ))}
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <Card>
+              <CardContent>
+                <Typography variant="h6" sx={{ mb: 2 }}>🏭 Companies by Industry</Typography>
+                {Object.entries(stats.companiesByIndustry).slice(0, 6).map(([industry, count]) => (
+                  <Box key={industry} sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1.5 }}>
+                    <Typography variant="body2">{industry}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>{count}</Typography>
+                  </Box>
+                ))}
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
 
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-          cursor: "pointer",
-          transition: "all 0.3s ease"
-        }} onClick={() => navigate('/company-management-plans')}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-            <div style={{
-              width: "32px",
-              height: "32px",
-              backgroundColor: "#fff3e0",
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "18px"
-            }}>
-              📋
-            </div>
-            <div style={{ fontSize: "14px", color: "#666" }}>Total Plans</div>
-          </div>
-          <div style={{ fontSize: "32px", fontWeight: "bold", color: "#ff9800" }}>{stats.totalPlans}</div>
-          <div style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
-            Active business plans
-          </div>
-        </div>
-
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-            <div style={{
-              width: "32px",
-              height: "32px",
-              backgroundColor: "#f3e5f5",
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "18px"
-            }}>
-              💰
-            </div>
-            <div style={{ fontSize: "14px", color: "#666" }}>Total Revenue</div>
-          </div>
-          <div style={{ fontSize: "32px", fontWeight: "bold", color: "#9c27b0" }}>{formatCurrency(stats.totalRevenue)}</div>
-          <div style={{ fontSize: "12px", color: "#4caf50", marginTop: "4px" }}>
-            Avg Growth: {stats.averageGrowth}%
-          </div>
-        </div>
-
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-            <div style={{
-              width: "32px",
-              height: "32px",
-              backgroundColor: "#e8f5e8",
-              borderRadius: "8px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "18px"
-            }}>
-              ✅
-            </div>
-            <div style={{ fontSize: "14px", color: "#666" }}>Active Companies</div>
-          </div>
-          <div style={{ fontSize: "32px", fontWeight: "bold", color: "#4caf50" }}>{stats.activeCompanies}</div>
-          <div style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
-            Currently operating
-          </div>
-        </div>
-      </div>
-  
-    {/* Charts and Tables */}
-    <div style={{ 
-      display: "grid", 
-      gridTemplateColumns: "1fr 1fr", 
-      gap: "24px", 
-      marginBottom: "32px", 
-      padding: "0 24px"
-    }}>
-        {/* Plans by Status */}
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-        }}>
-          <h3 style={{ fontSize: "18px", fontWeight: "bold", color: "#333", margin: "0 0 16px 0", display: "flex", alignItems: "center", gap: "8px" }}>
-            <span>📊</span>
-            Plans by Status
-          </h3>
-          {Object.entries(stats.plansByStatus).map(([status, count]) => (
-            <div key={status} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <div style={{ 
-                  width: "12px", 
-                  height: "12px", 
-                  backgroundColor: getStatusColor(status), 
-                  borderRadius: "50%" 
-                }}></div>
-                <span style={{ fontSize: "14px", color: "#333", textTransform: "capitalize" }}>
-                  {status.replace('-', ' ')}
-                </span>
-              </div>
-              <span style={{ fontSize: "14px", fontWeight: "bold", color: "#333" }}>{count}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* Companies by Industry */}
-        <div style={{ 
-          backgroundColor: "white", 
-          padding: "24px", 
-          borderRadius: "12px", 
-          boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-        }}>
-          <h3 style={{ fontSize: "18px", fontWeight: "bold", color: "#333", margin: "0 0 16px 0", display: "flex", alignItems: "center", gap: "8px" }}>
-            <span>🏭</span>
-            Companies by Industry
-          </h3>
-          {Object.entries(stats.companiesByIndustry).slice(0, 6).map(([industry, count]) => (
-            <div key={industry} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-              <span style={{ fontSize: "14px", color: "#333" }}>{industry}</span>
-              <span style={{ fontSize: "14px", fontWeight: "bold", color: "#333" }}>{count}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Recent Activity */}
-      <div style={{ 
-        backgroundColor: "white", 
-        padding: "24px", 
-        borderRadius: "12px", 
-        boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-        }}>
-        <h3 onClick={() => navigate('/company-management-plans')} style={{ fontSize: "18px", fontWeight: "bold", color: "#333", margin: "0 0 16px 0", display: "flex", alignItems: "center", gap: "8px" }}>
-            <span>📈</span>
-            Recent Activity
-        </h3>
-        {stats.recentActivity.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {stats.recentActivity.map((activity, index) => (
-              <div key={index} style={{ 
-                display: "flex", 
-                justifyContent: "space-between", 
-                alignItems: "center",
-                padding: "12px",
-                backgroundColor: "#f8f9fa",
-                borderRadius: "6px",
-                borderLeft: `4px solid ${activity.color || '#2196f3'}`
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <div style={{
-                    width: "24px",
-                    height: "24px",
-                    backgroundColor: "#e3f2fd",
-                    borderRadius: "6px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "14px"
-                  }}>
-                    {activity.type === 'plan' ? '📋' : activity.type === 'staff' ? '👥' : '🏢'}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: "14px", fontWeight: 500, color: "#333" }}>
-                      {activity.title}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>
-                      {activity.company} • {activity.type}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: "8px" }}>
-                  <div style={{ 
-                    fontSize: "12px", 
-                    color: getStatusColor(activity.status),
-                    fontWeight: 500,
-                    textTransform: "capitalize",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "4px"
-                  }}>
-                    <span style={{
-                      width: "8px",
-                      height: "8px",
-                      borderRadius: "50%",
-                      backgroundColor: getStatusColor(activity.status)
-                    }}></span>
-                    {activity.status}
-                  </div>
-                  <div style={{ fontSize: "11px", color: "#999", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <span>🕐</span>
-                    {formatDate(activity.date)}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ textAlign: "center", padding: "40px", color: "#666" }}>
-            <div style={{ fontSize: "48px", marginBottom: "16px" }}>📈</div>
-            <div style={{ fontSize: "18px", fontWeight: 500, color: "#666", marginBottom: "8px" }}>
-              No Recent Activity
-            </div>
-            <div style={{ fontSize: "14px", color: "#999" }}>
-              Activities will appear here as companies and plans are updated
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+        {/* Recent Activity */}
+        <Card>
+          <CardContent>
+            <Typography
+              variant="h6" sx={{ mb: 2, cursor: "pointer" }}
+              onClick={() => navigate('/company-management-plans')}
+            >
+              📈 Recent Activity
+            </Typography>
+            {stats.recentActivity.length > 0 ? (
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+                {stats.recentActivity.map((activity, index) => (
+                  <Box
+                    key={index}
+                    sx={{
+                      display: "flex", justifyContent: "space-between", alignItems: "center",
+                      p: 1.5, bgcolor: "background.default", borderRadius: 1,
+                      borderLeft: `4px solid ${activity.color || '#2196f3'}`,
+                      flexWrap: "wrap", gap: 1,
+                    }}
+                  >
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Avatar sx={{ width: 24, height: 24, bgcolor: "info.light", fontSize: 14 }}>
+                        {activity.type === 'plan' ? '📋' : activity.type === 'staff' ? '👥' : '🏢'}
+                      </Avatar>
+                      <Box>
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>{activity.title}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {activity.company} • {activity.type}
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                      <Chip
+                        label={activity.status}
+                        size="small"
+                        sx={{
+                          color: getStatusColor(activity.status),
+                          bgcolor: `${getStatusColor(activity.status)}22`,
+                          fontWeight: 500, textTransform: "capitalize",
+                        }}
+                      />
+                      <Typography variant="caption" color="text.secondary">
+                        {formatDate(activity.date)}
+                      </Typography>
+                    </Box>
+                  </Box>
+                ))}
+              </Box>
+            ) : (
+              <Box sx={{ textAlign: "center", py: 5, color: "text.secondary" }}>
+                <Typography variant="h6" sx={{ mb: 1 }}>No Recent Activity</Typography>
+                <Typography variant="body2">
+                  Activities will appear here as companies and plans are updated
+                </Typography>
+              </Box>
+            )}
+          </CardContent>
+        </Card>
+    </Box>
   );
 };
 

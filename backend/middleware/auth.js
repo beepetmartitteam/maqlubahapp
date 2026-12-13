@@ -1,6 +1,18 @@
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET environment variable is not set');
+}
+
+if (!JWT_SECRET) {
+  console.warn('⚠️ JWT_SECRET is not set — using insecure development fallback. Set it in your .env file.');
+}
+
+const jwtSecret = JWT_SECRET || 'your-secret-key';
+
 // Middleware to verify JWT token
 const authenticateToken = async (req, res, next) => {
   try {
@@ -11,11 +23,7 @@ const authenticateToken = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Access token required' });
     }
 
-    // Log token info for debugging (remove in production)
-    console.log('Token length:', token.length);
-    console.log('Token starts with:', token.substring(0, 20) + '...');
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+    const decoded = jwt.verify(token, jwtSecret);
     
     // Get user from database
     const user = await User.findByPk(decoded.userId);
@@ -37,4 +45,4 @@ const authenticateToken = async (req, res, next) => {
   }
 };
 
-module.exports = { authenticateToken };
+module.exports = { authenticateToken, jwtSecret };

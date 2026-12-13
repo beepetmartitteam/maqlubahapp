@@ -7,7 +7,7 @@ const { sequelize } = require('../models');
 const router = express.Router();
 
 // Apply authentication middleware to all routes
-//router.use(authenticateToken);
+router.use(authenticateToken);
 
 // Static paths MUST be registered before `/:id` or Express will treat "stats" as an id.
 router.get('/stats', async (req, res) => {
@@ -208,6 +208,11 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Member not found' });
     }
 
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin && member.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     res.json({ success: true, data: member });
   } catch (error) {
     console.error('Error fetching member:', error);
@@ -227,9 +232,6 @@ router.post('/', async (req, res) => {
       });
     }
 
-    console.log('Creating member for user:', req.user.id);
-    console.log('Request body:', JSON.stringify(req.body));
-
     const memberData = { ...req.body };
     
     // Remove userId from request body if it was sent (security measure)
@@ -237,8 +239,6 @@ router.post('/', async (req, res) => {
     
     // Set userId from authenticated user
     memberData.userId = req.user.id;
-    
-    console.log('Final member data:', JSON.stringify(memberData));
     
     const member = await Member.create(memberData);
     
@@ -262,9 +262,16 @@ router.put('/:id', async (req, res) => {
     const memberData = { ...req.body };
     delete memberData.user;
     delete memberData.id;
+    delete memberData.userId;
+
+    const isAdmin = req.user && req.user.role === 'admin';
+    const whereClause = { id };
+    if (!isAdmin) {
+      whereClause.userId = req.user.id;
+    }
 
     const [updatedCount] = await Member.update(memberData, {
-      where: { id }
+      where: whereClause
     });
 
     if (updatedCount === 0) {
@@ -296,8 +303,14 @@ router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     
+    const isAdmin = req.user && req.user.role === 'admin';
+    const whereClause = { id };
+    if (!isAdmin) {
+      whereClause.userId = req.user.id;
+    }
+
     const deletedCount = await Member.destroy({
-      where: { id }
+      where: whereClause
     });
 
     if (deletedCount === 0) {

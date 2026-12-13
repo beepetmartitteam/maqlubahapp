@@ -1,81 +1,127 @@
-import React from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
-import CustomerPageList from './pages/CustomerPageList'
-import CustomerProfilePage from './pages/CustomerProfilePage'
-import CustomerNotesPage from './pages/CustomerNotesPage'
+import { Suspense, lazy } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { Box, CircularProgress } from '@mui/material'
+import AppShell from './components/AppShell'
 
-import CustomerAddPage from './pages/CustomerAddPage'
-import CustomerEditPage from './pages/CustomerEditPage'
-import CustomerAddNotePage from './pages/CustomerAddNotePage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import HomePage from './pages/HomePage'
-import JualanSabun from './pages/JualanSabunMinimal';
-import JualanSabunList from './pages/JualanSabunList';
-import JualanSabunReport from './pages/JualanSabunReport';
-import CompanyManagementList from './pages/CompanyManagementList';
-import CompanyManagementDetail from './pages/CompanyManagementDetail';
-import CompanyManagementDashboard from './pages/CompanyManagementDashboard';
-import CompanyManagementStaffList from './pages/CompanyManagementStaffList';
-import CompanyManagementPlanList from './pages/CompanyManagementPlanList';
-import MembersList from './pages/MembersList';
-import MemberDetail from './pages/MemberDetail';
-import MemberAddPage from './pages/MemberAddPage';
-import TodoList from './pages/TodoList';
-import ProjectList from './pages/ProjectList';
-import ProjectEdit from './pages/ProjectEdit';
+const CustomerPageList = lazy(() => import('./pages/CustomerPageList'))
+const CustomerProfilePage = lazy(() => import('./pages/CustomerProfilePage'))
+const CustomerNotesPage = lazy(() => import('./pages/CustomerNotesPage'))
+const CustomerAddPage = lazy(() => import('./pages/CustomerAddPage'))
+const CustomerEditPage = lazy(() => import('./pages/CustomerEditPage'))
+const CustomerAddNotePage = lazy(() => import('./pages/CustomerAddNotePage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const HomePage = lazy(() => import('./pages/HomePage'))
+const JualanSabun = lazy(() => import('./pages/JualanSabunMinimal'))
+const JualanSabunList = lazy(() => import('./pages/JualanSabunList'))
+const JualanSabunReport = lazy(() => import('./pages/JualanSabunReport'))
+const CompanyManagementList = lazy(() => import('./pages/CompanyManagementList'))
+const CompanyManagementDetail = lazy(() => import('./pages/CompanyManagementDetail'))
+const CompanyManagementDashboard = lazy(() => import('./pages/CompanyManagementDashboard'))
+const CompanyManagementStaffList = lazy(() => import('./pages/CompanyManagementStaffList'))
+const CompanyManagementPlanList = lazy(() => import('./pages/CompanyManagementPlanList'))
+const MembersList = lazy(() => import('./pages/MembersList'))
+const MemberDetail = lazy(() => import('./pages/MemberDetail'))
+const MemberAddPage = lazy(() => import('./pages/MemberAddPage'))
+const TodoList = lazy(() => import('./pages/TodoList'))
+const ProjectList = lazy(() => import('./pages/ProjectList'))
+const ProjectEdit = lazy(() => import('./pages/ProjectEdit'))
+
+function PageFallback() {
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
+      <CircularProgress size={32} />
+    </Box>
+  )
+}
+
+function ProtectedRoute() {
+  const token = localStorage.getItem('token')
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+  return <AppShell />
+}
+
+function PublicOnlyRoute({ children }) {
+  const token = localStorage.getItem('token')
+  if (token) {
+    return <Navigate to="/home" replace />
+  }
+  return children
+}
 
 function App() {
   return (
     <BrowserRouter>
-      <div className="App">
+      <Suspense fallback={<PageFallback />}>
         <Routes>
-          <Route path="/" element={<LoginPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/home" element={<HomePage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/customer" element={<CustomerPageList />} />
-          <Route path="/customer-profile/:id" element={<CustomerProfilePage />} />
-          <Route path="/customer-notes/:id" element={<CustomerNotesPage />} />
-          <Route path="/customer-add" element={<CustomerAddPage />} />
-          <Route path="/customer-edit/:id" element={<CustomerEditPage />} />
-          <Route path="/customer-add-note/:id" element={<CustomerAddNotePage />} />
+          <Route
+            path="/"
+            element={
+              <PublicOnlyRoute>
+                <LoginPage />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <PublicOnlyRoute>
+                <LoginPage />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <PublicOnlyRoute>
+                <RegisterPage />
+              </PublicOnlyRoute>
+            }
+          />
 
-          <Route path="/jualan-sabun" element={<JualanSabun />} />
-          <Route path="/jualan-sabun-list" element={<JualanSabunList />} />
-          <Route path="/jualan-sabun-report" element={<JualanSabunReport />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/home" element={<HomePage />} />
 
-          {/* Company Management Routes */}
-          <Route path="/company-management-dashboard" element={<CompanyManagementDashboard />} />
-          <Route path="/company-management" element={<CompanyManagementList />} />
-          <Route path="/company-management-staff" element={<CompanyManagementStaffList />} />
-          <Route path="/company-management-plans" element={<CompanyManagementPlanList />} />
-          <Route path="/company-management/:id" element={<CompanyManagementDetail />} />
+            {/* Customer CRM */}
+            <Route path="/customer" element={<CustomerPageList />} />
+            <Route path="/customer-profile/:id" element={<CustomerProfilePage />} />
+            <Route path="/customer-notes/:id" element={<CustomerNotesPage />} />
+            <Route path="/customer-add" element={<CustomerAddPage />} />
+            <Route path="/customer-edit/:id" element={<CustomerEditPage />} />
+            <Route path="/customer-add-note/:id" element={<CustomerAddNotePage />} />
 
-          {/* Members Management Routes */}
-          <Route path="/members" element={<MembersList />} />
-          <Route path="/members/add" element={<MemberAddPage />} />
-          <Route path="/member-detail/:id" element={<MemberDetail />} />
+            {/* Jualan Sabun */}
+            <Route path="/jualan-sabun" element={<JualanSabun />} />
+            <Route path="/jualan-sabun-list" element={<JualanSabunList />} />
+            <Route path="/jualan-sabun-report" element={<JualanSabunReport />} />
 
-          {/* Todo List Route */}
-          <Route path="/todo-list" element={<TodoList />} />
+            {/* Company Management */}
+            <Route path="/company-management-dashboard" element={<CompanyManagementDashboard />} />
+            <Route path="/company-management" element={<CompanyManagementList />} />
+            <Route path="/company-management-staff" element={<CompanyManagementStaffList />} />
+            <Route path="/company-management-plans" element={<CompanyManagementPlanList />} />
+            <Route path="/company-management/:id" element={<CompanyManagementDetail />} />
 
-          {/* Project Route */}
-          <Route path="/projects" element={<ProjectList />} />
-          <Route path="/projects/:id/edit" element={<ProjectEdit />} />
+            {/* Members Management */}
+            <Route path="/members" element={<MembersList />} />
+            <Route path="/members/add" element={<MemberAddPage />} />
+            <Route path="/member-detail/:id" element={<MemberDetail />} />
 
-          <Route path="*" element={<div>Route not found</div>} />
+            {/* Todo List */}
+            <Route path="/todo-list" element={<TodoList />} />
+
+            {/* Projects */}
+            <Route path="/projects" element={<ProjectList />} />
+            <Route path="/projects/:id/edit" element={<ProjectEdit />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
-      </div>
+      </Suspense>
     </BrowserRouter>
   )
-}
-
-// Debug component to show current location
-function LocationDebugger() {
-  const location = useLocation()
-  console.log('Current location:', location.pathname)
-  return null
 }
 
 export default App

@@ -1,199 +1,145 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  IconButton,
+  MenuItem,
+  Tab,
+  Tabs,
+  TextField,
+  Typography,
+} from "@mui/material";
+import {
+  Add as AddIcon,
+  ArrowBack as ArrowBackIcon,
+  Close as CloseIcon,
+} from "@mui/icons-material";
 import { companyManagementAPI } from "../api/company-management";
+import { PageHeader, ModuleTabs } from "../components/ui";
+import { COMPANY_TABS } from "../config/navigation";
 import { todoListAPI } from "../api/todo-list";
-
-// Responsive hook for detecting mobile screens
-const useResponsive = () => {
-  const [isMobile, setIsMobile] = useState(false);
-  const [screenWidth, setScreenWidth] = useState(window.innerWidth);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const width = window.innerWidth;
-      setScreenWidth(width);
-      setIsMobile(width < 768);
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  return { isMobile, screenWidth };
-};
 
 const INITIAL_COMPANIES = [
   {
-    id: 1,
-    name: "Insafora Ventures Sdn Bhd",
-    industry: "Restoran (Retail F&B)",
-    employees: 50,
-    revenue: 3500000,
-    growth: 12,
-    status: "active",
-    color: "#1976d2",
-    ceo: "Tn Mohd Shukri",
-    staff: ["Tn Fadhil Yasin", "Tn Mohd Shukri"],
+    id: 1, name: "Insafora Ventures Sdn Bhd", industry: "Restoran (Retail F&B)",
+    employees: 50, revenue: 3500000, growth: 12, status: "active", color: "#1976d2",
+    ceo: "Tn Mohd Shukri", staff: ["Tn Fadhil Yasin", "Tn Mohd Shukri"],
     plans: [
       { id: 1, title: "Restoran Luar Negara Expansion", status: "planning", deadline: "2024-12-31" },
-      { id: 2, title: "Foodtruck Operations", status: "in-progress", deadline: "2024-11-30" }
-    ]
+      { id: 2, title: "Foodtruck Operations", status: "in-progress", deadline: "2024-11-30" },
+    ],
   },
   {
-    id: 2,
-    name: "Manufacturing Syarikat",
-    industry: "Perkilangan (Manufacturing)",
-    employees: 35,
-    revenue: 2800000,
-    growth: 8,
-    status: "active",
-    color: "#2e7d32",
-    ceo: "Tn Nik Hazani",
-    staff: ["Tn Nik Hazani", "Tn Amin", "En Ridwan"],
+    id: 2, name: "Manufacturing Syarikat", industry: "Perkilangan (Manufacturing)",
+    employees: 35, revenue: 2800000, growth: 8, status: "active", color: "#2e7d32",
+    ceo: "Tn Nik Hazani", staff: ["Tn Nik Hazani", "Tn Amin", "En Ridwan"],
     plans: [
       { id: 1, title: "Kilang Roti & Mi Setup", status: "completed", deadline: "2024-10-15" },
-      { id: 2, title: "Produk Retort Development", status: "in-progress", deadline: "2024-11-20" }
-    ]
+      { id: 2, title: "Produk Retort Development", status: "in-progress", deadline: "2024-11-20" },
+    ],
   },
   {
-    id: 3,
-    name: "Fateh Livestock",
-    industry: "Penternakan (Livestock)",
-    employees: 25,
-    revenue: 1800000,
-    growth: 15,
-    status: "active",
-    color: "#9c27b0",
-    ceo: "Tn Anuar",
-    staff: ["Tn Anuar", "En Kamil Abdullah"],
+    id: 3, name: "Fateh Livestock", industry: "Penternakan (Livestock)",
+    employees: 25, revenue: 1800000, growth: 15, status: "active", color: "#9c27b0",
+    ceo: "Tn Anuar", staff: ["Tn Anuar", "En Kamil Abdullah"],
     plans: [
       { id: 1, title: "Ternakan Lembu Expansion", status: "planning", deadline: "2024-12-01" },
-      { id: 2, title: "Produk Fateh Development", status: "in-progress", deadline: "2024-10-30" }
-    ]
+      { id: 2, title: "Produk Fateh Development", status: "in-progress", deadline: "2024-10-30" },
+    ],
   },
   {
-    id: 4,
-    name: "Agrotech Solutions",
-    industry: "Pertanian (Agrotech)",
-    employees: 30,
-    revenue: 2200000,
-    growth: 18,
-    status: "active",
-    color: "#ff9800",
-    ceo: "Tn Hamdi",
-    staff: ["Tn Hamdi", "Cik Kak Ngah", "En Arobi"],
+    id: 4, name: "Agrotech Solutions", industry: "Pertanian (Agrotech)",
+    employees: 30, revenue: 2200000, growth: 18, status: "active", color: "#ff9800",
+    ceo: "Tn Hamdi", staff: ["Tn Hamdi", "Cik Kak Ngah", "En Arobi"],
     plans: [
       { id: 1, title: "Pertanian Fertigasi Moden", status: "planning", deadline: "2024-12-15" },
-      { id: 2, title: "Greenhouse Setup", status: "in-progress", deadline: "2024-11-15" }
-    ]
+      { id: 2, title: "Greenhouse Setup", status: "in-progress", deadline: "2024-11-15" },
+    ],
   },
   {
-    id: 5,
-    name: "Import Export Supply Chain",
-    industry: "Import Eksport (Supply Chain)",
-    employees: 40,
-    revenue: 4500000,
-    growth: 10,
-    status: "active",
-    color: "#4caf50",
-    ceo: "Tn Nik Fateh",
-    staff: ["Tn Nik Fateh", "En Nik Hishamuddin"],
+    id: 5, name: "Import Export Supply Chain", industry: "Import Eksport (Supply Chain)",
+    employees: 40, revenue: 4500000, growth: 10, status: "active", color: "#4caf50",
+    ceo: "Tn Nik Fateh", staff: ["Tn Nik Fateh", "En Nik Hishamuddin"],
     plans: [
       { id: 1, title: "Import Bahan Mentah", status: "completed", deadline: "2024-10-01" },
-      { id: 2, title: "Export Market Expansion", status: "in-progress", deadline: "2024-12-01" }
-    ]
-  }
+      { id: 2, title: "Export Market Expansion", status: "in-progress", deadline: "2024-12-01" },
+    ],
+  },
 ];
 
+const statusChipColor = {
+  active: "success", inactive: "error", pending: "warning",
+  completed: "success", "in-progress": "info", planning: "warning",
+};
+
 function CompanyManagementDetail() {
-  const { isMobile } = useResponsive();
   const { id } = useParams();
   const navigate = useNavigate();
   const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(0);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [showAddPlan, setShowAddPlan] = useState(false);
   const [newStaffName, setNewStaffName] = useState("");
-  const [newPlan, setNewPlan] = useState({
-    title: "",
-    status: "planning",
-    deadline: ""
-  });
+  const [newPlan, setNewPlan] = useState({ title: "", status: "planning", deadline: "" });
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
 
-  useEffect(() => {
-    fetchCompany();
-  }, [id]);
+  useEffect(() => { fetchCompany(); }, [id]);
 
   useEffect(() => {
-    if (company && activeTab === "tasks") {
-      fetchTasks();
-    }
+    if (company && activeTab === 3) fetchTasks();
   }, [company, activeTab]);
 
   const fetchCompany = async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await companyManagementAPI.getCompanyById(id, 'dummy-token'); // Replace with actual auth token
-      
+      const response = await companyManagementAPI.getCompanyById(id, localStorage.getItem('token'));
       if (response.success) {
         setCompany(response.data);
       } else {
         setError(response.error || 'Failed to fetch company');
-        // Fallback to initial data for demo
         const foundCompany = INITIAL_COMPANIES.find(c => c.id === parseInt(id));
-        if (foundCompany) {
-          setCompany(foundCompany);
-        } else {
-          navigate('/company-management');
-        }
+        if (foundCompany) setCompany(foundCompany);
+        else navigate('/company-management');
       }
     } catch (err) {
-      console.error('Error fetching company:', err);
       setError('Failed to connect to server');
-      // Fallback to initial data for demo
       const foundCompany = INITIAL_COMPANIES.find(c => c.id === parseInt(id));
-      if (foundCompany) {
-        setCompany(foundCompany);
-      } else {
-        navigate('/company-management');
-      }
+      if (foundCompany) setCompany(foundCompany);
+      else navigate('/company-management');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleBackToDashboard = () => {
-    navigate('/company-management');
-  };
-
   const handleAddStaff = async () => {
     if (newStaffName.trim() && company) {
       try {
-        const staffData = {
-          name: newStaffName.trim()
-        };
-        
-        const response = await companyManagementAPI.addStaff(company.id, staffData, 'dummy-token'); // Replace with actual auth token
-        
-                
+        const response = await companyManagementAPI.addStaff(company.id, { name: newStaffName.trim() }, localStorage.getItem('token'));
         if (response.success) {
-          setCompany({
-            ...company,
-            staff: [...(company.staff || []), response.data]
-          });
+          setCompany({ ...company, staff: [...(company.staff || []), response.data] });
           setNewStaffName("");
           setShowAddStaff(false);
         } else {
           setError(response.error || 'Failed to add staff');
         }
       } catch (err) {
-        console.error('Error adding staff:', err);
         setError('Failed to add staff');
       }
     }
@@ -202,38 +148,27 @@ function CompanyManagementDetail() {
   const handleAddPlan = async () => {
     if (newPlan.title.trim() && company) {
       try {
-        const planData = {
+        const response = await companyManagementAPI.addPlan(company.id, {
           title: newPlan.title.trim(),
           status: newPlan.status,
-          deadline: newPlan.deadline
-        };
-        
-        const response = await companyManagementAPI.addPlan(company.id, planData, 'dummy-token'); // Replace with actual auth token
-        
+          deadline: newPlan.deadline,
+        }, localStorage.getItem('token'));
         if (response.success) {
           setCompany({
             ...company,
-            plans: [
-              ...company.plans,
-              {
-                id: company.plans.length + 1,
-                title: newPlan.title.trim(),
-                status: newPlan.status,
-                deadline: newPlan.deadline
-              }
-            ]
+            plans: [...company.plans, {
+              id: company.plans.length + 1,
+              title: newPlan.title.trim(),
+              status: newPlan.status,
+              deadline: newPlan.deadline,
+            }],
           });
-          setNewPlan({
-            title: "",
-            status: "planning",
-            deadline: ""
-          });
+          setNewPlan({ title: "", status: "planning", deadline: "" });
           setShowAddPlan(false);
         } else {
           setError(response.error || 'Failed to add plan');
         }
       } catch (err) {
-        console.error('Error adding plan:', err);
         setError('Failed to add plan');
       }
     }
@@ -244,10 +179,7 @@ function CompanyManagementDetail() {
       setTasksLoading(true);
       const token = localStorage.getItem('token');
       const data = await todoListAPI.getTodoItems(token, { companyId: company.id });
-      
-      if (data.success) {
-        setTasks(data.data);
-      }
+      if (data.success) setTasks(data.data);
     } catch (err) {
       console.error('Error fetching tasks:', err);
     } finally {
@@ -259,11 +191,8 @@ function CompanyManagementDetail() {
     try {
       const token = localStorage.getItem('token');
       const data = await todoListAPI.toggleTodoItem(taskId, token);
-      
       if (data.success) {
-        setTasks(tasks.map(task => 
-          task.id === taskId ? data.data : task
-        ));
+        setTasks(tasks.map(task => task.id === taskId ? data.data : task));
       }
     } catch (err) {
       console.error('Error toggling task:', err);
@@ -280,768 +209,286 @@ function CompanyManagementDetail() {
     }
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "active": return "#4caf50";
-      case "inactive": return "#f44336";
-      case "pending": return "#ff9800";
-      case "completed": return "#4caf50";
-      case "in-progress": return "#2196f3";
-      case "planning": return "#ff9800";
-      default: return "#9e9e9e";
-    }
-  };
-
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('ms-MY', {
-      style: 'currency',
-      currency: 'MYR',
-      minimumFractionDigits: 0
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('ms-MY', {
+      style: 'currency', currency: 'MYR', minimumFractionDigits: 0,
     }).format(amount);
-  };
 
   if (loading) {
     return (
-      <div style={{ 
-        minHeight: "100vh", 
-        backgroundColor: "#f8f9fa", 
-        display: "flex", 
-        alignItems: "center", 
-        justifyContent: "center",
-        fontFamily: "'DM Sans', sans-serif"
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "48px", marginBottom: "16px" }}>⏳</div>
-          <h3 style={{ margin: "0 0 8px 0", fontSize: "20px", fontWeight: 600, color: "#333" }}>
-            Loading Company...
-          </h3>
-          <p style={{ margin: 0, fontSize: "14px", color: "#666" }}>
-            Please wait while we fetch company details
-          </p>
-        </div>
-      </div>
+      <Box sx={{ py: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Box sx={{ textAlign: "center" }}>
+          <CircularProgress size={40} sx={{ mb: 2 }} />
+          <Typography color="text.secondary">Memuatkan syarikat…</Typography>
+        </Box>
+      </Box>
     );
   }
 
   if (!company) {
     return (
-      <div style={{ 
-        minHeight: "100vh", 
-        backgroundColor: "#f8f9fa", 
-        display: "flex", 
-        alignItems: "center", 
-        justifyContent: "center",
-        fontFamily: "'DM Sans', sans-serif"
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: "48px", marginBottom: "16px" }}>🔍</div>
-          <h3 style={{ margin: "0 0 8px 0", fontSize: "20px", fontWeight: 600, color: "#333" }}>
-            Company Not Found
-          </h3>
-          <p style={{ margin: "0 0 24px 0", fontSize: "14px", color: "#666" }}>
-            The company you're looking for doesn't exist
-          </p>
-          <button
-            onClick={handleBackToDashboard}
-            style={{
-              backgroundColor: "#1976d2",
-              color: "white",
-              border: "none",
-              padding: "12px 24px",
-              borderRadius: "8px",
-              fontSize: "14px",
-              cursor: "pointer"
-            }}
-          >
-            Back to Companies
-          </button>
-        </div>
-      </div>
+      <Box sx={{ py: 8, textAlign: "center" }}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Syarikat Tidak Dijumpai</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          Syarikat yang dicari tidak wujud.
+        </Typography>
+        <Button variant="contained" onClick={() => navigate('/company-management')}>
+          Kembali ke Senarai Syarikat
+        </Button>
+      </Box>
     );
   }
 
+  const accent = company.color || "#0D5C42";
+  const tabLabels = ["Overview", "Team", "Plans", "Tasks", "Reports"];
+
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#f8f9fa", fontFamily: "'DM Sans', sans-serif" }}>
-      
-      {/* Header */}
-      <div style={{ 
-        backgroundColor: "white", 
-        padding: isMobile ? "16px" : "24px", 
-        borderBottom: "1px solid #e0e0e0",
-        boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-      }}>
-        <div style={{ 
-          display: "flex", 
-          justifyContent: "space-between", 
-          alignItems: "center",
-          maxWidth: "1200px",
-          margin: "0 auto"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            <button
-              onClick={handleBackToDashboard}
-              style={{
-                backgroundColor: "transparent",
-                border: "1px solid #ddd",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                fontSize: "14px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px"
-              }}
-            >
-              ← Back
-            </button>
-            <div>
-              <h1 style={{ margin: 0, fontSize: isMobile ? "20px" : "28px", fontWeight: 600, color: "#333" }}>
-                {company.name}
-              </h1>
-              <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "#666" }}>
-                {company.industry}
-              </p>
-            </div>
-          </div>
-          <span style={{
-            backgroundColor: getStatusColor(company.status),
-            color: "white",
-            padding: "6px 12px",
-            borderRadius: "6px",
-            fontSize: "12px",
-            fontWeight: 500
-          }}>
-            {company.status}
-          </span>
-        </div>
-      </div>
+    <Box>
+      <PageHeader
+        title={company.name}
+        subtitle={company.industry}
+        backTo="/company-management"
+        tabs={<ModuleTabs items={COMPANY_TABS} />}
+        badge={<Chip label={company.status} size="small" color={statusChipColor[company.status] || "default"} />}
+      />
 
-      {/* Main Content */}
-      <div style={{ 
-        height: isMobile ? "calc(100vh - 120px)" : "calc(100vh - 73px)",
-        overflowY: "auto", 
-        backgroundColor: "#f8f9fa" 
-      }}>
-        <div style={{ padding: isMobile ? "16px" : "24px", maxWidth: "1200px", margin: "0 auto" }}>
-          
-          {/* Error Message */}
-          {error && (
-            <div style={{
-              backgroundColor: "#fff3cd",
-              border: "1px solid #ffeaa7",
-              borderRadius: "8px",
-              padding: "16px",
-              marginBottom: "16px",
-              color: "#856404"
-            }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>{error}</span>
-                <button
-                  onClick={fetchCompany}
-                  style={{
-                    backgroundColor: "#856404",
-                    color: "white",
-                    border: "none",
-                    padding: "4px 8px",
-                    borderRadius: "4px",
-                    fontSize: "12px",
-                    cursor: "pointer"
-                  }}
-                >
-                  Retry
-                </button>
-              </div>
-            </div>
-          )}
+        {error && (
+          <Alert severity="warning" sx={{ mb: 2 }}
+            action={<Button size="small" onClick={fetchCompany}>Retry</Button>}>
+            {error}
+          </Alert>
+        )}
 
-          {/* Company Overview */}
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: isMobile ? "8px" : "12px",
-            padding: isMobile ? "16px" : "24px",
-            marginBottom: isMobile ? "16px" : "24px",
-            boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-          }}>
-            <h2 style={{ margin: "0 0 16px 0", fontSize: isMobile ? "18px" : "24px", fontWeight: 600, color: "#333" }}>
-              Company Overview
-            </h2>
-            
-            <div style={{ 
-              display: "grid", 
-              gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", 
-              gap: "16px", 
-              marginBottom: "16px" 
-            }}>
-              <div>
-                <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>CEO</div>
-                <div style={{ fontSize: "16px", fontWeight: 500, color: "#333" }}>
-                  {company.ceo}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Employees</div>
-                <div style={{ fontSize: "16px", fontWeight: 500, color: "#333" }}>
-                  {company.employees}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Revenue</div>
-                <div style={{ fontSize: "16px", fontWeight: 500, color: "#333" }}>
-                  {formatCurrency(company.revenue)}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Growth</div>
-                <div style={{ 
-                  fontSize: "16px", 
-                  fontWeight: 500, 
-                  color: company.growth > 0 ? "#4caf50" : "#f44336" 
-                }}>
-                  {company.growth > 0 ? "+" : ""}{company.growth}%
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Tabs */}
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: isMobile ? "8px" : "12px",
-            padding: isMobile ? "16px" : "24px",
-            marginBottom: isMobile ? "16px" : "24px",
-            boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-          }}>
-            <div style={{ 
-              display: "flex", 
-              borderBottom: "1px solid #e0e0e0", 
-              marginBottom: "24px",
-              overflowX: "auto"
-            }}>
-              {["overview", "team", "plans", "tasks", "reports"].map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  style={{
-                    backgroundColor: "transparent",
-                    border: "none",
-                    padding: "12px 24px",
-                    fontSize: "14px",
-                    fontWeight: 500,
-                    color: activeTab === tab ? company.color : "#666",
-                    borderBottom: activeTab === tab ? `2px solid ${company.color}` : "none",
-                    cursor: "pointer",
-                    textTransform: "capitalize",
-                    whiteSpace: "nowrap"
-                  }}
-                >
-                  {tab}
-                </button>
+        {/* Company Overview */}
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="h6" sx={{ mb: 2 }}>Company Overview</Typography>
+            <Grid container spacing={2}>
+              {[
+                { label: "CEO", value: company.ceo },
+                { label: "Employees", value: company.employees },
+                { label: "Revenue", value: formatCurrency(company.revenue) },
+                { label: "Growth", value: `${company.growth > 0 ? "+" : ""}${company.growth}%`, color: company.growth > 0 ? "success.main" : "error.main" },
+              ].map(f => (
+                <Grid item xs={6} md={3} key={f.label}>
+                  <Typography variant="caption" color="text.secondary">{f.label}</Typography>
+                  <Typography variant="body1" sx={{ fontWeight: 500, color: f.color || "text.primary" }}>{f.value}</Typography>
+                </Grid>
               ))}
-            </div>
+            </Grid>
+          </CardContent>
+        </Card>
 
-            {/* Tab Content */}
-            {activeTab === "overview" && (
-              <div>
-                <h3 style={{ margin: "0 0 16px 0", fontSize: "18px", fontWeight: 600, color: "#333" }}>
-                  Company Performance
-                </h3>
-                <div style={{ 
-                  display: "grid", 
-                  gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", 
-                  gap: "16px" 
-                }}>
-                  <div style={{
-                    backgroundColor: "#f8f9fa",
-                    padding: "16px",
-                    borderRadius: "8px",
-                    textAlign: "center"
-                  }}>
-                    <div style={{ fontSize: "24px", fontWeight: 600, color: company.color, marginBottom: "8px" }}>
-                      {company.employees}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>Total Employees</div>
-                  </div>
-                  <div style={{
-                    backgroundColor: "#f8f9fa",
-                    padding: "16px",
-                    borderRadius: "8px",
-                    textAlign: "center"
-                  }}>
-                    <div style={{ fontSize: "24px", fontWeight: 600, color: company.color, marginBottom: "8px" }}>
-                      {formatCurrency(company.revenue)}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>Annual Revenue</div>
-                  </div>
-                  <div style={{
-                    backgroundColor: "#f8f9fa",
-                    padding: "16px",
-                    borderRadius: "8px",
-                    textAlign: "center"
-                  }}>
-                    <div style={{ fontSize: "24px", fontWeight: 600, color: company.color, marginBottom: "8px" }}>
-                      {company.growth > 0 ? "+" : ""}{company.growth}%
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#666" }}>Growth Rate</div>
-                  </div>
-                </div>
-              </div>
+        {/* Tabs */}
+        <Card sx={{ mb: 3 }}>
+          <Box sx={{ borderBottom: 1, borderColor: "divider", px: 2 }}>
+            <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)} variant="scrollable">
+              {tabLabels.map(t => <Tab key={t} label={t} />)}
+            </Tabs>
+          </Box>
+          <CardContent>
+
+            {/* Overview */}
+            {activeTab === 0 && (
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>Company Performance</Typography>
+                <Grid container spacing={2}>
+                  {[
+                    { value: company.employees, label: "Total Employees" },
+                    { value: formatCurrency(company.revenue), label: "Annual Revenue" },
+                    { value: `${company.growth > 0 ? "+" : ""}${company.growth}%`, label: "Growth Rate" },
+                  ].map(s => (
+                    <Grid item xs={12} sm={4} key={s.label}>
+                      <Box sx={{ bgcolor: "background.default", p: 2, borderRadius: 1, textAlign: "center" }}>
+                        <Typography variant="h4" sx={{ color: accent, fontWeight: 600, mb: 0.5 }}>{s.value}</Typography>
+                        <Typography variant="caption" color="text.secondary">{s.label}</Typography>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
             )}
 
-            {activeTab === "team" && (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                  <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 600, color: "#333" }}>
-                    Team Members
-                  </h3>
-                  <button
-                    onClick={() => setShowAddStaff(true)}
-                    style={{
-                      backgroundColor: company.color,
-                      color: "white",
-                      border: "none",
-                      padding: "8px 16px",
-                      borderRadius: "6px",
-                      fontSize: "14px",
-                      cursor: "pointer"
-                    }}
-                  >
-                    + Add Staff
-                  </button>
-                </div>
-                <div style={{ display: "grid", gap: "12px" }}>
+            {/* Team */}
+            {activeTab === 1 && (
+              <Box>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Team Members</Typography>
+                  <Button size="small" variant="contained" startIcon={<AddIcon />}
+                    onClick={() => setShowAddStaff(true)} sx={{ bgcolor: accent, "&:hover": { bgcolor: accent, opacity: 0.9 } }}>
+                    Add Staff
+                  </Button>
+                </Box>
+                <Box sx={{ display: "grid", gap: 1.5 }}>
                   {(company.staff || []).map((staff, index) => (
-                    <div
-                      key={index}
-                      style={{
-                        backgroundColor: "#f8f9fa",
-                        padding: "16px",
-                        borderRadius: "8px",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center"
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: "16px", fontWeight: 500, color: "#333" }}>
-                          {staff.name || staff}
-                        </div>
-                        <div style={{ fontSize: "12px", color: "#666" }}>
-                          {staff.position || 'Team Member'}
-                        </div>
-                      </div>
-                      <div style={{
-                        backgroundColor: company.color + "20",
-                        color: company.color,
-                        padding: "4px 8px",
-                        borderRadius: "4px",
-                        fontSize: "12px",
-                        fontWeight: 500
-                      }}>
-                        Active
-                      </div>
-                    </div>
+                    <Box key={index} sx={{ bgcolor: "background.default", p: 2, borderRadius: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <Box>
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{staff.name || staff}</Typography>
+                        <Typography variant="caption" color="text.secondary">{staff.position || 'Team Member'}</Typography>
+                      </Box>
+                      <Chip label="Active" size="small" sx={{ bgcolor: `${accent}20`, color: accent, fontWeight: 500 }} />
+                    </Box>
                   ))}
-                </div>
-              </div>
+                </Box>
+              </Box>
             )}
 
-            {activeTab === "plans" && (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                  <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 600, color: "#333" }}>
-                    Projects & Plans
-                  </h3>
-                  <button
-                    onClick={() => setShowAddPlan(true)}
-                    style={{
-                      backgroundColor: company.color,
-                      color: "white",
-                      border: "none",
-                      padding: "8px 16px",
-                      borderRadius: "6px",
-                      fontSize: "14px",
-                      cursor: "pointer"
-                    }}
-                  >
-                    + Add Plan
-                  </button>
-                </div>
-                <div style={{ display: "grid", gap: "16px" }}>
-                  {(company.plans || []).map((plan, index) => (
-                    <div
-                      key={plan.id}
-                      style={{
-                        backgroundColor: "#f8f9fa",
-                        padding: "16px",
-                        borderRadius: "8px",
-                        border: "1px solid #e0e0e0"
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
-                        <div>
-                          <h4 style={{ margin: "0 0 8px 0", fontSize: "16px", fontWeight: 600, color: "#333" }}>
-                            {plan.title}
-                          </h4>
-                          <p style={{ margin: 0, fontSize: "14px", color: "#666" }}>
-                            Deadline: {new Date(plan.deadline).toLocaleDateString('ms-MY')}
-                          </p>
-                        </div>
-                        <span style={{
-                          backgroundColor: getStatusColor(plan.status),
-                          color: "white",
-                          padding: "4px 8px",
-                          borderRadius: "4px",
-                          fontSize: "12px",
-                          fontWeight: 500
-                        }}>
-                          {plan.status}
-                        </span>
-                      </div>
-                      <div style={{
-                        backgroundColor: "#fff",
-                        padding: "8px 12px",
-                        borderRadius: "4px",
-                        fontSize: "12px",
-                        color: "#666"
-                      }}>
-                        Status: {plan.status} • Due {new Date(plan.deadline).toLocaleDateString('ms-MY')}
-                      </div>
-                    </div>
+            {/* Plans */}
+            {activeTab === 2 && (
+              <Box>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Projects & Plans</Typography>
+                  <Button size="small" variant="contained" startIcon={<AddIcon />}
+                    onClick={() => setShowAddPlan(true)} sx={{ bgcolor: accent, "&:hover": { bgcolor: accent, opacity: 0.9 } }}>
+                    Add Plan
+                  </Button>
+                </Box>
+                <Box sx={{ display: "grid", gap: 2 }}>
+                  {(company.plans || []).map((plan) => (
+                    <Card key={plan.id} variant="outlined">
+                      <CardContent sx={{ "&:last-child": { pb: 2 } }}>
+                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
+                          <Box>
+                            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{plan.title}</Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              Deadline: {new Date(plan.deadline).toLocaleDateString('ms-MY')}
+                            </Typography>
+                          </Box>
+                          <Chip label={plan.status} size="small"
+                            color={statusChipColor[plan.status] || "default"} sx={{ textTransform: "capitalize" }} />
+                        </Box>
+                        <Typography variant="caption" color="text.secondary">
+                          Status: {plan.status} • Due {new Date(plan.deadline).toLocaleDateString('ms-MY')}
+                        </Typography>
+                      </CardContent>
+                    </Card>
                   ))}
-                </div>
-              </div>
+                </Box>
+              </Box>
             )}
 
-            {activeTab === "tasks" && (
-              <div>
-                <h3 style={{ margin: "0 0 16px 0", fontSize: "18px", fontWeight: 600, color: "#333" }}>
-                  Company Tasks
-                </h3>
+            {/* Tasks */}
+            {activeTab === 3 && (
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>Company Tasks</Typography>
                 {tasksLoading ? (
-                  <div style={{ textAlign: "center", padding: "32px", color: "#666" }}>
-                    Loading tasks...
-                  </div>
+                  <Box sx={{ textAlign: "center", py: 4 }}><CircularProgress size={28} /></Box>
                 ) : tasks.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "32px", color: "#666" }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", py: 4 }}>
                     No tasks assigned to this company
-                  </div>
+                  </Typography>
                 ) : (
-                  <div style={{ display: "grid", gap: "12px" }}>
+                  <Box sx={{ display: "grid", gap: 1.5 }}>
                     {tasks.map((task) => (
-                      <div
+                      <Box
                         key={task.id}
-                        style={{
-                          backgroundColor: task.completed ? "#F5F5F5" : "white",
-                          borderRadius: "8px",
-                          padding: "14px",
-                          border: "1px solid #E4EDEA",
-                          display: "flex",
-                          alignItems: "flex-start",
-                          gap: "12px"
+                        sx={{
+                          p: 1.75, borderRadius: 1,
+                          border: "1px solid", borderColor: "divider",
+                          bgcolor: task.completed ? "background.default" : "background.paper",
+                          display: "flex", alignItems: "flex-start", gap: 1.5,
                         }}
                       >
-                        <button
-                          onClick={() => toggleTask(task.id)}
-                          style={{
-                            width: "24px",
-                            height: "24px",
-                            borderRadius: "50%",
-                            border: `2px solid ${task.completed ? "#0D7A5F" : "#D0D9D6"}`,
-                            backgroundColor: task.completed ? "#0D7A5F" : "white",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            flexShrink: 0,
-                            marginTop: "2px"
-                          }}
-                        >
-                          {task.completed && (
-                            <span style={{ color: "white", fontSize: "14px", lineHeight: 1 }}>✓</span>
-                          )}
-                        </button>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{
-                            fontSize: "14px",
-                            fontWeight: 500,
-                            color: task.completed ? "#9AA8A3" : "#0A1F17",
-                            lineHeight: "1.4",
-                            textDecoration: task.completed ? "line-through" : "none",
-                            marginBottom: task.assignee ? "6px" : "0"
-                          }}>
+                        <Checkbox
+                          checked={!!task.completed}
+                          onChange={() => toggleTask(task.id)}
+                          size="small" sx={{ p: 0.5, mt: 0 }}
+                        />
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography
+                            variant="body2" sx={{ fontWeight: 500, lineHeight: 1.4 }}
+                            color={task.completed ? "text.disabled" : "text.primary"}
+                          >
                             {task.text}
-                          </div>
+                          </Typography>
                           {task.assignee && (
-                            <div style={{
-                              display: "inline-block",
-                              backgroundColor: "#EBF7F3",
-                              color: "#0D7A5F",
-                              fontSize: "11px",
-                              fontWeight: 600,
-                              padding: "3px 8px",
-                              borderRadius: "4px"
-                            }}>
-                              {task.assignee}
-                            </div>
+                            <Chip label={task.assignee} size="small" sx={{ mt: 0.75, bgcolor: "primary.light", color: "primary.dark", fontWeight: 600, fontSize: 11 }} />
                           )}
-                        </div>
-                        <button
-                          onClick={() => deleteTask(task.id)}
-                          style={{
-                            background: "none",
-                            border: "none",
-                            color: "#E57373",
-                            fontSize: "18px",
-                            cursor: "pointer",
-                            padding: "4px",
-                            flexShrink: 0
-                          }}
-                        >
-                          ×
-                        </button>
-                      </div>
+                        </Box>
+                        <IconButton size="small" color="error" onClick={() => deleteTask(task.id)}>
+                          <CloseIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
                     ))}
-                  </div>
+                  </Box>
                 )}
-              </div>
+              </Box>
             )}
 
-            {activeTab === "reports" && (
-              <div>
-                <h3 style={{ margin: "0 0 16px 0", fontSize: "18px", fontWeight: 600, color: "#333" }}>
-                  Reports & Analytics
-                </h3>
-                <div style={{ 
-                  display: "grid", 
-                  gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)", 
-                  gap: "16px" 
-                }}>
-                  <div style={{
-                    backgroundColor: "#f8f9fa",
-                    padding: "16px",
-                    borderRadius: "8px",
-                    textAlign: "center"
-                  }}>
-                    <div style={{ fontSize: "32px", fontWeight: 600, color: company.color, marginBottom: "8px" }}>
-                      📊
-                    </div>
-                    <div style={{ fontSize: "14px", fontWeight: 500, color: "#333" }}>
-                      Financial Reports
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
-                      View detailed financial statements
-                    </div>
-                  </div>
-                  <div style={{
-                    backgroundColor: "#f8f9fa",
-                    padding: "16px",
-                    borderRadius: "8px",
-                    textAlign: "center"
-                  }}>
-                    <div style={{ fontSize: "32px", fontWeight: 600, color: company.color, marginBottom: "8px" }}>
-                      📈
-                    </div>
-                    <div style={{ fontSize: "14px", fontWeight: 500, color: "#333" }}>
-                      Performance Metrics
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#666", marginTop: "4px" }}>
-                      Track KPIs and performance
-                    </div>
-                  </div>
-                </div>
-              </div>
+            {/* Reports */}
+            {activeTab === 4 && (
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>Reports & Analytics</Typography>
+                <Grid container spacing={2}>
+                  {[
+                    { icon: "📊", title: "Financial Reports", desc: "View detailed financial statements" },
+                    { icon: "📈", title: "Performance Metrics", desc: "Track KPIs and performance" },
+                  ].map(r => (
+                    <Grid item xs={12} sm={6} key={r.title}>
+                      <Box sx={{ bgcolor: "background.default", p: 3, borderRadius: 1, textAlign: "center" }}>
+                        <Typography variant="h3" sx={{ mb: 1 }}>{r.icon}</Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{r.title}</Typography>
+                        <Typography variant="caption" color="text.secondary">{r.desc}</Typography>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
             )}
-          </div>
-        </div>
-      </div>
+          </CardContent>
+        </Card>
 
-      {/* Add Staff Dialog */}
-      {showAddStaff && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000
-        }}>
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: "12px",
-            padding: "24px",
-            width: "90%",
-            maxWidth: "400px"
-          }}>
-            <h3 style={{ margin: "0 0 16px 0", fontSize: "18px", fontWeight: 600, color: "#333" }}>
-              Add Team Member
-            </h3>
-            <input
-              type="text"
-              value={newStaffName}
+        {/* Add Staff Dialog */}
+        <Dialog open={showAddStaff} onClose={() => setShowAddStaff(false)} maxWidth="xs" fullWidth>
+          <DialogTitle>Add Team Member</DialogTitle>
+          <DialogContent>
+            <TextField
+              fullWidth autoFocus sx={{ mt: 1 }}
+              label="Staff Name" value={newStaffName}
               onChange={(e) => setNewStaffName(e.target.value)}
               placeholder="Enter staff name"
-              style={{
-                width: "100%",
-                padding: "12px",
-                border: "1px solid #ddd",
-                borderRadius: "6px",
-                fontSize: "14px",
-                marginBottom: "16px"
-              }}
             />
-            <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
-              <button
-                onClick={() => setShowAddStaff(false)}
-                style={{
-                  backgroundColor: "transparent",
-                  color: "#666",
-                  border: "1px solid #ddd",
-                  padding: "8px 16px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: "pointer"
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddStaff}
-                style={{
-                  backgroundColor: company.color,
-                  color: "white",
-                  border: "none",
-                  padding: "8px 16px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: "pointer"
-                }}
-              >
-                Add Staff
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setShowAddStaff(false)}>Cancel</Button>
+            <Button variant="contained" onClick={handleAddStaff} disabled={!newStaffName.trim()} sx={{ bgcolor: accent }}>
+              Add Staff
+            </Button>
+          </DialogActions>
+        </Dialog>
 
-      {/* Add Plan Dialog */}
-      {showAddPlan && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000
-        }}>
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: "12px",
-            padding: "24px",
-            width: "90%",
-            maxWidth: "500px"
-          }}>
-            <h3 style={{ margin: "0 0 16px 0", fontSize: "18px", fontWeight: 600, color: "#333" }}>
-              Add New Plan
-            </h3>
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                Plan Title
-              </label>
-              <input
-                type="text"
-                value={newPlan.title}
-                onChange={(e) => setNewPlan({...newPlan, title: e.target.value})}
-                placeholder="Enter plan title"
-                style={{
-                  width: "100%",
-                  padding: "12px",
-                  border: "1px solid #ddd",
-                  borderRadius: "6px",
-                  fontSize: "14px"
-                }}
-              />
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Status
-                </label>
-                <select
-                  value={newPlan.status}
-                  onChange={(e) => setNewPlan({...newPlan, status: e.target.value})}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                >
-                  <option value="planning">Planning</option>
-                  <option value="in-progress">In Progress</option>
-                  <option value="completed">Completed</option>
-                </select>
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Deadline
-                </label>
-                <input
-                  type="date"
-                  value={newPlan.deadline}
-                  onChange={(e) => setNewPlan({...newPlan, deadline: e.target.value})}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
-              <button
-                onClick={() => setShowAddPlan(false)}
-                style={{
-                  backgroundColor: "transparent",
-                  color: "#666",
-                  border: "1px solid #ddd",
-                  padding: "8px 16px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: "pointer"
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddPlan}
-                style={{
-                  backgroundColor: company.color,
-                  color: "white",
-                  border: "none",
-                  padding: "8px 16px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: "pointer"
-                }}
-              >
-                Add Plan
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        {/* Add Plan Dialog */}
+        <Dialog open={showAddPlan} onClose={() => setShowAddPlan(false)} maxWidth="sm" fullWidth>
+          <DialogTitle>Add New Plan</DialogTitle>
+          <DialogContent>
+            <Grid container spacing={2} sx={{ mt: 0.5 }}>
+              <Grid item xs={12}>
+                <TextField fullWidth label="Plan Title" value={newPlan.title}
+                  onChange={(e) => setNewPlan({ ...newPlan, title: e.target.value })} />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField select fullWidth label="Status" value={newPlan.status}
+                  onChange={(e) => setNewPlan({ ...newPlan, status: e.target.value })}>
+                  <MenuItem value="planning">Planning</MenuItem>
+                  <MenuItem value="in-progress">In Progress</MenuItem>
+                  <MenuItem value="completed">Completed</MenuItem>
+                </TextField>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField fullWidth type="date" label="Deadline" value={newPlan.deadline}
+                  onChange={(e) => setNewPlan({ ...newPlan, deadline: e.target.value })}
+                  InputLabelProps={{ shrink: true }} />
+              </Grid>
+            </Grid>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setShowAddPlan(false)}>Cancel</Button>
+            <Button variant="contained" onClick={handleAddPlan} disabled={!newPlan.title.trim()} sx={{ bgcolor: accent }}>
+              Add Plan
+            </Button>
+          </DialogActions>
+        </Dialog>
+    </Box>
   );
 }
 

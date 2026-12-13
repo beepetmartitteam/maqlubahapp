@@ -59,7 +59,7 @@ async function addUserIdToCustomers() {
             if (customerNotesColumnExists) {
                 console.log('customer_notes table and customer_id column already exist.');
             }
-        } catch (error) {
+        } catch {
             console.log('customer_notes table does not exist yet.');
         }
 

@@ -1,4 +1,4 @@
-const { User, Customer, CustomerNote } = require('../models');
+const { sequelize, User, Customer, CustomerNote } = require('../models');
 require('dotenv').config();
 
 async function seed() {

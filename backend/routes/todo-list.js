@@ -90,7 +90,14 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { text, assignee, priority, dueDate, category, companyId } = req.body;
-    
+
+    if (companyId) {
+      const company = await Company.findByPk(companyId);
+      if (!company) {
+        return res.status(400).json({ success: false, message: 'Invalid companyId' });
+      }
+    }
+
     const todoData = {
       text,
       assignee: assignee || null,
@@ -134,7 +141,14 @@ router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { text, assignee, completed, priority, dueDate, category, companyId } = req.body;
-    
+
+    if (companyId) {
+      const company = await Company.findByPk(companyId);
+      if (!company) {
+        return res.status(400).json({ success: false, message: 'Invalid companyId' });
+      }
+    }
+
     const updateData = {};
     if (text !== undefined) updateData.text = text;
     if (assignee !== undefined) updateData.assignee = assignee;

@@ -11,7 +11,6 @@ const Company = require('./Company');
 const Staff = require('./Staff');
 const Plan = require('./Plan');
 const Report = require('./Report');
-const Task = require('./Task');
 const TodoList = require('./TodoList');
 const Project = require('./Project');
 
@@ -72,7 +71,6 @@ const CompanyModel = Company(sequelize);
 const StaffModel = Staff(sequelize);
 const PlanModel = Plan(sequelize);
 const ReportModel = Report(sequelize);
-// const TaskModel = Task(sequelize); // Temporarily disabled to isolate issue
 const TodoListModel = TodoList(sequelize);
 const ProjectModel = Project(sequelize);
 
@@ -86,7 +84,6 @@ const models = {
   Staff: StaffModel,
   Plan: PlanModel,
   Report: ReportModel,
-  // Task: TaskModel, // Temporarily disabled
   TodoList: TodoListModel,
   Project: ProjectModel,
   Member: MemberModel
@@ -96,7 +93,6 @@ CompanyModel.associate(models);
 StaffModel.associate(models);
 PlanModel.associate(models);
 ReportModel.associate(models);
-// TaskModel.associate(models); // Temporarily disabled
 TodoListModel.associate(models);
 ProjectModel.associate(models);
 
@@ -104,19 +100,6 @@ ProjectModel.associate(models);
 MemberModel.associate(models);
 
 
-
-// Sync database
-const syncDatabase = async () => {
-    try {
-        await sequelize.authenticate();
-        console.log('Database connection established successfully.');
-        
-        await sequelize.sync({ alter: process.env.NODE_ENV === 'development' });
-        console.log('Database synchronized successfully.');
-    } catch (error) {
-        console.error('Unable to connect to the database:', error);
-    }
-};
 
 module.exports = {
     sequelize,
@@ -133,10 +116,8 @@ module.exports = {
     Staff: StaffModel,
     Plan: PlanModel,
     Report: ReportModel,
-    // Task: TaskModel, // Temporarily disabled
     TodoList: TodoListModel,
     Project: ProjectModel,
     // Member Management model
-    Member: MemberModel,
-    syncDatabase
+    Member: MemberModel
 };

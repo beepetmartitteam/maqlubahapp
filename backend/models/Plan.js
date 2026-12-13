@@ -117,13 +117,6 @@ module.exports = (sequelize) => {
       foreignKey: 'assigned_to',
       as: 'assignedStaff'
     });
-
-    // Association with Tasks (if plans can have sub-tasks)
-    // Plan.hasMany(models.Task, {
-    //   foreignKey: 'plan_id',
-    //   as: 'tasks',
-    //   onDelete: 'CASCADE'
-    // }); // Temporarily disabled
   };
 
   return Plan;

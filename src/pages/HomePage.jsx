@@ -1,426 +1,545 @@
-import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Checkbox,
+  Chip,
+  Grid,
+  LinearProgress,
+  Paper,
+  Skeleton,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material'
+import {
+  ArrowForward as ArrowForwardIcon,
+  Add as AddIcon,
+  History as HistoryIcon,
+} from '@mui/icons-material'
+import { getStoredUser } from '../utils/api'
+import { getAllowedModules } from '../config/navigation'
+import { todoListAPI } from '../api/todo-list'
+import { TodoDuotoneIcon } from '../components/DuotoneIcons'
+import { moduleColors } from '../theme'
 
 function HomePage() {
-  const navigate = useNavigate();
-  const [pressed, setPressed] = useState(null);
+  const navigate = useNavigate()
+  const user = getStoredUser() || {
+    firstName: 'Pengguna',
+    lastName: '',
+    email: '',
+    role: 'Member',
+    allowed_menu: 'all',
+  }
 
-  const user = JSON.parse(
-    localStorage.getItem("user") ||
-    '{"name":"User","allowed_menu":"all","role":"Member"}'
-  );
+  const allowedModules = getAllowedModules(user)
+  const hasTodoAccess = allowedModules.some((m) => m.id === 'todo-list')
 
-  console.log("user",user);
+  const [tasks, setTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(hasTodoAccess)
+  const [taskFilter, setTaskFilter] = useState('all')
 
-  const menuItems = [
-    {
-      id: "jualan-sabun",
-      title: "Jualan Sabun",
-      description: "Rekod & prestasi jualan bulanan",
-      icon: "🧼",
-      accent: "#0D7A5F",
-      bg: "#EBF7F3",
-      tag: "Jualan",
-      route: "/jualan-sabun"
-    },
-    {
-      id: "customer",
-      title: "Customer",
-      description: "Pantau dan urus data pelanggan, untuk perhubungan",
-      icon: "👤",
-      accent: "#1A6DB5",
-      bg: "#EBF2FB",
-      tag: "CRM",
-      route: "/customer"
-    },
-    {
-      id: "downline-tree",
-      title: "Downline",
-      description: "Visualisasi rangkaian downline",
-      icon: "🌿",
-      accent: "#7B3F72",
-      bg: "#F5EDF4",
-      tag: "Rangkaian",
-      route: "/downline-tree"
-    },
-    {
-      id: "company-management-simple",
-      title: "Company Management",
-      description: "Pengurusan pelbagai syarikat",
-      icon: "🏢",
-      accent: "#2C6E49",
-      bg: "#EDF5F0",
-      tag: "Syarikat",
-      route: "/company-management-dashboard"
-    },
-    {
-      id: "members",
-      title: "Members",
-      description: "Profil ahli dan maklumat keahlian",
-      icon: "👥",
-      accent: "#3D7EBF",
-      bg: "#ECF3FB",
-      tag: "Ahli",
-      route: "/members"
-    },
-    {
-      id: "todo-list",
-      title: "Senarai Tugas",
-      description: "Urus dan pantau tugas harian",
-      icon: "✓",
-      accent: "#E67E22",
-      bg: "#FEF3E7",
-      tag: "Tugas",
-      route: "/todo-list"
-    },
-    {
-      id: "projects",
-      title: "Projek",
-      description: "Urus dan pantau semua projek",
-      icon: "📁",
-      accent: "#8B5CF6",
-      bg: "#F5F3FF",
-      tag: "Projek",
-      route: "/projects"
+  const lastModule = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('maqlubah_last_module')
+      return raw ? JSON.parse(raw) : null
+    } catch {
+      return null
     }
-  ];
+  }, [])
 
-  const allowedMenus =
-    user?.allowed_menu === "all"
-      ? menuItems.map((i) => i.id)
-      : user?.allowed_menu?.split(",") || [];
+  useEffect(() => {
+    if (!hasTodoAccess) return undefined
+    let active = true
+    const token = localStorage.getItem('token')
+    if (!token) return undefined
 
-  const filteredMenus = menuItems.filter((i) => allowedMenus.includes(i.id));
+    const loadTasks = async () => {
+      try {
+        const res = await todoListAPI.getTodoItems(token)
+        if (active && Array.isArray(res?.data)) {
+          setTasks(res.data)
+        }
+      } catch {
+        // Keep dashboard resilient if todo endpoint is unavailable
+      } finally {
+        if (active) setTasksLoading(false)
+      }
+    }
 
-  const initials = (user?.name || "U")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
+    loadTasks()
 
+    const onTaskCreated = (e) => {
+      if (e.detail) {
+        setTasks((prev) => [e.detail, ...prev])
+      } else {
+        loadTasks()
+      }
+    }
+    window.addEventListener('maqlubah:task-created', onTaskCreated)
+    return () => {
+      active = false
+      window.removeEventListener('maqlubah:task-created', onTaskCreated)
+    }
+  }, [hasTodoAccess])
 
-  const fullname  = user?.firstName+" "+user?.lastName;
-  const email     = user?.email;
+  const displayName =
+    [user.firstName, user.lastName].filter(Boolean).join(' ').trim() ||
+    user.name ||
+    'Pengguna'
+
+  const quickActions = [
+    { id: 'jualan-sabun', label: 'Rekod Jualan', route: '/jualan-sabun' },
+    { id: 'customer', label: 'Tambah Pelanggan', route: '/customer-add' },
+    { id: 'todo-list', label: 'Urus Tugas', route: '/todo-list' },
+  ].filter((q) => allowedModules.some((m) => m.id === q.id))
+
+  const totalTasks = tasks.length
+  const completedTasks = tasks.filter((t) => t.completed).length
+  const highPriorityOpen = tasks.filter((t) => !t.completed && t.priority === 'high').length
+  const openTasksCount = totalTasks - completedTasks
+  const completionPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
+
+  const visibleTasks = useMemo(() => {
+    const filtered = tasks.filter((t) => {
+      if (taskFilter === 'high') return !t.completed && t.priority === 'high'
+      if (taskFilter === 'open') return !t.completed
+      return true
+    })
+    return filtered.slice(0, 5)
+  }, [tasks, taskFilter])
+
+  const handleToggleTask = async (task) => {
+    const token = localStorage.getItem('token')
+    if (!token) return
+    const nextCompleted = !task.completed
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, completed: nextCompleted } : t))
+    )
+    try {
+      await todoListAPI.updateTodoItem(task.id, { completed: nextCompleted }, token)
+    } catch {
+      setTasks((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, completed: task.completed } : t))
+      )
+    }
+  }
 
   return (
-    <div style={{
-      minHeight: "100vh",
-      backgroundColor: "#F2F5F4",
-      fontFamily: "'Inter', 'DM Sans', system-ui, sans-serif",
-      maxWidth: "480px",
-      margin: "0 auto",
-      position: "relative",
-      paddingBottom: "80px",
-    }}>
+    <Box>
+      {/* Hero Banner */}
+      <Paper
+        sx={{
+          p: { xs: 2.5, md: 3.5 },
+          mb: 3,
+          borderRadius: 4,
+          background: 'linear-gradient(135deg, #0A3D2E 0%, #0D5C42 60%, #1D8A63 100%)',
+          color: '#fff',
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
+        <Box
+          sx={{
+            position: 'absolute',
+            top: -50,
+            right: -30,
+            width: 200,
+            height: 200,
+            borderRadius: '50%',
+            bgcolor: 'rgba(255,255,255,0.06)',
+            pointerEvents: 'none',
+          }}
+        />
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: { xs: 'flex-start', md: 'center' },
+            flexDirection: { xs: 'column', md: 'row' },
+            gap: 2.5,
+            position: 'relative',
+          }}
+        >
+          <Box>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1 }}>
+              <Chip
+                label={user.role || 'Ahli'}
+                size="small"
+                sx={{
+                  bgcolor: 'rgba(255,255,255,0.16)',
+                  color: '#fff',
+                  fontWeight: 600,
+                }}
+              />
+              {lastModule?.route && (
+                <Chip
+                  icon={<HistoryIcon sx={{ color: '#fff !important', fontSize: 15 }} />}
+                  label={`Lanjut: ${lastModule.title}`}
+                  size="small"
+                  clickable
+                  onClick={() => navigate(lastModule.route)}
+                  sx={{
+                    bgcolor: 'rgba(255,255,255,0.12)',
+                    color: '#fff',
+                    '&:hover': { bgcolor: 'rgba(255,255,255,0.22)' },
+                  }}
+                />
+              )}
+            </Box>
+            <Typography variant="h2" sx={{ color: '#fff', fontSize: { xs: '1.35rem', md: '1.7rem' } }}>
+              Selamat datang, {displayName}
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.82)', mt: 0.5 }}>
+              {hasTodoAccess && !tasksLoading
+                ? `${openTasksCount} tugas terbuka (${highPriorityOpen} keutamaan tinggi) • ${allowedModules.length} modul aktif.`
+                : 'Pilih tindakan pantas di sebelah atau buka modul di bawah.'}
+            </Typography>
+          </Box>
 
-      {/* ── TOP HEADER ── */}
-      <div style={{
-        background: "linear-gradient(135deg, #0A3D2E 0%, #0D5C42 100%)",
-        padding: "52px 20px 28px",
-        position: "relative",
-        overflow: "hidden",
-      }}>
-        {/* Decorative circle */}
-        <div style={{
-          position: "absolute",
-          top: "-40px",
-          right: "-40px",
-          width: "160px",
-          height: "160px",
-          borderRadius: "50%",
-          backgroundColor: "rgba(255,255,255,0.04)",
-          pointerEvents: "none",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: "-20px",
-          right: "60px",
-          width: "80px",
-          height: "80px",
-          borderRadius: "50%",
-          backgroundColor: "rgba(255,255,255,0.04)",
-          pointerEvents: "none",
-        }} />
+          {quickActions.length > 0 && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {quickActions.map((qa, idx) => (
+                <Button
+                  key={qa.id}
+                  size="small"
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  onClick={() => navigate(qa.route)}
+                  sx={
+                    idx === 0
+                      ? {
+                          bgcolor: '#fff',
+                          color: 'brand.900',
+                          '&:hover': { bgcolor: 'brand.50' },
+                        }
+                      : {
+                          bgcolor: 'rgba(255,255,255,0.16)',
+                          color: '#fff',
+                          border: '1px solid rgba(255,255,255,0.25)',
+                          '&:hover': { bgcolor: 'rgba(255,255,255,0.26)' },
+                        }
+                  }
+                >
+                  {qa.label}
+                </Button>
+              ))}
+            </Box>
+          )}
+        </Box>
+      </Paper>
 
-        {/* User row */}
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: "20px",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <div style={{
-              width: "42px",
-              height: "42px",
-              borderRadius: "50%",
-              backgroundColor: "#1DB87A",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "white",
-              fontWeight: 700,
-              fontSize: "15px",
-              border: "2px solid rgba(255,255,255,0.2)",
-            }}>{initials}</div>
-            <div>
-              <div style={{
-                color: "rgba(255,255,255,0.55)",
-                fontSize: "11px",
-                marginBottom: "2px",
-              }}>{fullname}</div>
-              <div style={{
-                color: "white",
-                fontSize: "16px",
-                fontWeight: 700,
-                letterSpacing: "-0.3px",
-              }}>{email}</div>
-            </div>
-          </div>
+      {/* Bento Top Row: Tasks Overview + Quick Stats */}
+      {hasTodoAccess && (
+        <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+          <Grid item xs={12} lg={8}>
+            <Card sx={{ height: '100%' }}>
+              <CardContent sx={{ p: 2.5 }}>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1.5,
+                    mb: 2,
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                    <Avatar
+                      sx={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 2.5,
+                        bgcolor: moduleColors.todo.soft,
+                        color: moduleColors.todo.main,
+                      }}
+                    >
+                      <TodoDuotoneIcon size={18} />
+                    </Avatar>
+                    <Box>
+                      <Typography variant="h6" sx={{ lineHeight: 1.2 }}>
+                        Tugas Hari Ini
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Centang untuk kemaskini status serta-merta
+                      </Typography>
+                    </Box>
+                  </Box>
 
-          {/* Logo badge */}
-          <div style={{
-            backgroundColor: "rgba(255,255,255,0.1)",
-            borderRadius: "10px",
-            padding: "6px 12px",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-          }}>
-            <div style={{
-              width: "20px",
-              height: "20px",
-              backgroundColor: "#1DB87A",
-              borderRadius: "5px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: "11px",
-              fontWeight: 700,
-              color: "white",
-            }}>M</div>
-            <span style={{
-              color: "rgba(255,255,255,0.8)",
-              fontSize: "12px",
-              fontWeight: 600,
-            }}>Maqlubah</span>
-          </div>
-        </div>
+                  <ToggleButtonGroup
+                    size="small"
+                    exclusive
+                    value={taskFilter}
+                    onChange={(_, val) => val && setTaskFilter(val)}
+                  >
+                    <ToggleButton value="all">Semua</ToggleButton>
+                    <ToggleButton value="high">Penting</ToggleButton>
+                    <ToggleButton value="open">Belum</ToggleButton>
+                  </ToggleButtonGroup>
+                </Box>
 
-        {/* Stats row
-        <div style={{
-          display: "flex",
-          gap: "10px",
-        }}>
-          {[
-            { label: "Modul Aktif", value: filteredMenus.length },
-            { label: "Status", value: "Online" },
-          ].map((s) => (
-            <div key={s.label} style={{
-              flex: 1,
-              backgroundColor: "rgba(255,255,255,0.08)",
-              borderRadius: "10px",
-              padding: "10px 14px",
-              border: "1px solid rgba(255,255,255,0.08)",
-            }}>
-              <div style={{
-                color: "white",
-                fontSize: "18px",
-                fontWeight: 700,
-                letterSpacing: "-0.5px",
-                lineHeight: 1,
-              }}>{s.value}</div>
-              <div style={{
-                color: "rgba(255,255,255,0.45)",
-                fontSize: "11px",
-                marginTop: "4px",
-              }}>{s.label}</div>
-            </div>
-          ))}
-        </div> */}
-      </div>
+                {tasksLoading ? (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Skeleton variant="rounded" height={44} />
+                    <Skeleton variant="rounded" height={44} />
+                    <Skeleton variant="rounded" height={44} />
+                  </Box>
+                ) : visibleTasks.length === 0 ? (
+                  <Box sx={{ py: 3, textAlign: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">
+                      Tiada tugas dalam tapisan ini.
+                    </Typography>
+                  </Box>
+                ) : (
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    {visibleTasks.map((task) => (
+                      <Box
+                        key={task.id}
+                        onClick={() => handleToggleTask(task)}
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 1.5,
+                          px: 1.5,
+                          py: 1,
+                          borderRadius: 2.5,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          bgcolor: 'grey.25',
+                          cursor: 'pointer',
+                          transition: 'border-color 0.15s ease',
+                          '&:hover': { borderColor: 'brand.300' },
+                        }}
+                      >
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                          <Checkbox
+                            size="small"
+                            checked={Boolean(task.completed)}
+                            onChange={() => {}}
+                            sx={{ p: 0.5 }}
+                          />
+                          <Typography
+                            variant="body2"
+                            noWrap
+                            sx={{
+                              fontWeight: task.completed ? 400 : 500,
+                              textDecoration: task.completed ? 'line-through' : 'none',
+                              color: task.completed ? 'text.secondary' : 'text.primary',
+                            }}
+                          >
+                            {task.text}
+                          </Typography>
+                        </Box>
+                        <Chip
+                          size="small"
+                          label={
+                            task.completed
+                              ? 'Selesai'
+                              : task.priority === 'high'
+                              ? 'Penting'
+                              : task.priority === 'low'
+                              ? 'Rendah'
+                              : 'Biasa'
+                          }
+                          color={
+                            task.completed
+                              ? 'success'
+                              : task.priority === 'high'
+                              ? 'error'
+                              : 'warning'
+                          }
+                          variant={task.completed ? 'filled' : 'outlined'}
+                          sx={{ flexShrink: 0 }}
+                        />
+                      </Box>
+                    ))}
+                  </Box>
+                )}
 
-      {/* ── CONTENT ── */}
-      <div style={{ padding: "20px 16px" }}>
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.5 }}>
+                  <Button
+                    size="small"
+                    endIcon={<ArrowForwardIcon fontSize="small" />}
+                    onClick={() => navigate('/todo-list')}
+                  >
+                    Lihat semua tugas
+                  </Button>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
 
-        {/* Section label */}
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "10px",
-          marginBottom: "14px",
-        }}>
-          <span style={{
-            fontSize: "11px",
-            fontWeight: 700,
-            letterSpacing: "1px",
-            textTransform: "uppercase",
-            color: "#9AB0A8",
-          }}>Menu</span>
-          <div style={{ flex: 1, height: "1px", backgroundColor: "#DDE5E2" }} />
-        </div>
+          <Grid item xs={12} lg={4}>
+            <Card sx={{ height: '100%' }}>
+              <CardContent sx={{ p: 2.5, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%' }}>
+                <Box>
+                  <Typography variant="overline" color="text.secondary">
+                    Progres Tugasan
+                  </Typography>
+                  <Typography variant="h2" sx={{ mt: 0.5 }}>
+                    {completionPct}%
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    {completedTasks} daripada {totalTasks} tugasan selesai
+                  </Typography>
+                  <LinearProgress variant="determinate" value={completionPct} sx={{ mb: 2.5 }} />
+                </Box>
 
-        {/* Card list */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {filteredMenus.map((item) => {
-            const isPressed = pressed === item.id;
-            return (
-              <div
-                key={item.id}
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.25 }}>
+                  <Box sx={{ p: 1.5, borderRadius: 2.5, bgcolor: 'grey.25', border: '1px solid', borderColor: 'divider' }}>
+                    <Typography variant="caption" color="text.secondary">
+                      Keutamaan Tinggi
+                    </Typography>
+                    <Typography variant="h4" color="error.main">
+                      {highPriorityOpen}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ p: 1.5, borderRadius: 2.5, bgcolor: 'grey.25', border: '1px solid', borderColor: 'divider' }}>
+                    <Typography variant="caption" color="text.secondary">
+                      Modul Aktif
+                    </Typography>
+                    <Typography variant="h4" color="primary.main">
+                      {allowedModules.length}
+                    </Typography>
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+      )}
+
+      {/* Section Header */}
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Typography variant="overline" color="text.secondary">
+          Semua Modul ({allowedModules.length})
+        </Typography>
+      </Box>
+
+      {/* Module Cards Grid */}
+      <Grid container spacing={2.5}>
+        {allowedModules.map((item) => (
+          <Grid item xs={12} sm={6} lg={4} key={item.id}>
+            <Card
+              sx={{
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
+                '&:hover': {
+                  transform: 'translateY(-3px)',
+                  boxShadow: 3,
+                  borderColor: 'brand.200',
+                },
+              }}
+            >
+              <CardActionArea
                 onClick={() => navigate(item.route)}
-                onTouchStart={() => setPressed(item.id)}
-                onTouchEnd={() => setPressed(null)}
-                onMouseDown={() => setPressed(item.id)}
-                onMouseUp={() => setPressed(null)}
-                onMouseLeave={() => setPressed(null)}
-                style={{
-                  backgroundColor: isPressed ? "#F0F4F3" : "white",
-                  borderRadius: "14px",
-                  border: "1px solid #E4EDEA",
-                  padding: "16px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "14px",
-                  transition: "transform 0.1s ease, box-shadow 0.1s ease",
-                  transform: isPressed ? "scale(0.985)" : "scale(1)",
-                  boxShadow: isPressed
-                    ? "none"
-                    : "0 1px 4px rgba(0,0,0,0.05)",
-                  WebkitTapHighlightColor: "transparent",
-                  userSelect: "none",
+                sx={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  justifyContent: 'flex-start',
                 }}
               >
-                {/* Icon */}
-                <div style={{
-                  width: "52px",
-                  height: "52px",
-                  borderRadius: "13px",
-                  backgroundColor: item.bg,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "26px",
-                  flexShrink: 0,
-                }}>
-                  {item.icon}
-                </div>
+                <CardContent sx={{ flex: 1, p: 2.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2 }}>
+                    <Avatar
+                      sx={{
+                        width: 52,
+                        height: 52,
+                        borderRadius: 3,
+                        bgcolor: item.softBg,
+                        color: item.color,
+                      }}
+                    >
+                      {item.largeIcon}
+                    </Avatar>
+                    <Chip
+                      label={item.tag}
+                      size="small"
+                      sx={{
+                        bgcolor: item.softBg,
+                        color: item.color,
+                        fontSize: '0.7rem',
+                      }}
+                    />
+                  </Box>
 
-                {/* Text */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "7px",
-                    marginBottom: "3px",
-                  }}>
-                    <span style={{
-                      fontSize: "15px",
-                      fontWeight: 700,
-                      color: "#0A1F17",
-                      letterSpacing: "-0.2px",
-                    }}>{item.title}</span>
-                    <span style={{
-                      fontSize: "9px",
-                      fontWeight: 700,
-                      letterSpacing: "0.5px",
-                      textTransform: "uppercase",
-                      color: item.accent,
-                      backgroundColor: item.bg,
-                      padding: "2px 6px",
-                      borderRadius: "99px",
-                    }}>{item.tag}</span>
-                  </div>
-                  <p style={{
-                    margin: 0,
-                    fontSize: "12.5px",
-                    color: "#7A9690",
-                    lineHeight: "1.4",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}>{item.description}</p>
-                </div>
+                  <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.75 }}>
+                    {item.title}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    {item.description}
+                  </Typography>
 
-                {/* Chevron */}
-                <div style={{
-                  color: item.accent,
-                  fontSize: "18px",
-                  opacity: 0.5,
-                  flexShrink: 0,
-                  lineHeight: 1,
-                }}>›</div>
-              </div>
-            );
-          })}
-        </div>
+                  <Box sx={{ display: 'flex', alignItems: 'center', color: item.color, gap: 0.5 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: item.color }}>
+                      Buka modul
+                    </Typography>
+                    <ArrowForwardIcon sx={{ fontSize: 15 }} />
+                  </Box>
+                </CardContent>
+              </CardActionArea>
 
-        {/* Footer */}
-        <div style={{
-          textAlign: "center",
-          marginTop: "32px",
-          paddingTop: "16px",
-          borderTop: "1px solid #E4EDEA",
-        }}>
-          <span style={{ fontSize: "11px", color: "#B0C4BE" }}>
-            © 2026 Sistem Pengurusan Maqlubah
-          </span>
-        </div>
-      </div>
-
-      {/* ── BOTTOM NAV ── */}
-      <div style={{
-        position: "fixed",
-        bottom: 0,
-        left: "50%",
-        transform: "translateX(-50%)",
-        width: "100%",
-        maxWidth: "480px",
-        backgroundColor: "white",
-        borderTop: "1px solid #E4EDEA",
-        display: "flex",
-        padding: "8px 0 calc(8px + env(safe-area-inset-bottom))",
-        boxShadow: "0 -4px 16px rgba(0,0,0,0.06)",
-        zIndex: 100,
-      }}>
-        {[
-          { icon: "🏠", label: "Utama", active: true },
-          { icon: "🔔", label: "Notifikasi", active: false },
-          { icon: "⚙️", label: "Tetapan", active: false },
-        ].map((nav) => (
-          <div key={nav.label} style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "3px",
-            padding: "4px 0",
-            cursor: "pointer",
-            WebkitTapHighlightColor: "transparent",
-          }}>
-            <span style={{ fontSize: "20px", lineHeight: 1 }}>{nav.icon}</span>
-            <span style={{
-              fontSize: "10px",
-              fontWeight: nav.active ? 700 : 500,
-              color: nav.active ? "#0A3D2E" : "#A0B5AE",
-              letterSpacing: "0.2px",
-            }}>{nav.label}</span>
-            {nav.active && (
-              <div style={{
-                width: "4px",
-                height: "4px",
-                borderRadius: "50%",
-                backgroundColor: "#1DB87A",
-                marginTop: "1px",
-              }} />
-            )}
-          </div>
+              {Array.isArray(item.subRoutes) && item.subRoutes.length > 0 && (
+                <Box
+                  sx={{
+                    px: 2.5,
+                    py: 1.5,
+                    borderTop: '1px solid',
+                    borderColor: 'divider',
+                    bgcolor: 'grey.25',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 0.75,
+                  }}
+                >
+                  {item.subRoutes.map((sub) => (
+                    <Chip
+                      key={sub.to}
+                      label={sub.label}
+                      size="small"
+                      variant="outlined"
+                      clickable
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        navigate(sub.to)
+                      }}
+                      sx={{
+                        fontSize: '0.72rem',
+                        borderColor: 'grey.200',
+                        bgcolor: 'background.paper',
+                        '&:hover': {
+                          borderColor: item.color,
+                          color: item.color,
+                        },
+                      }}
+                    />
+                  ))}
+                </Box>
+              )}
+            </Card>
+          </Grid>
         ))}
-      </div>
+      </Grid>
 
-    </div>
-  );
+      <Box sx={{ textAlign: 'center', mt: 5, pt: 2.5, borderTop: '1px solid', borderColor: 'divider' }}>
+        <Typography variant="caption" color="text.disabled">
+          © 2026 Sistem Pengurusan Maqlubah
+        </Typography>
+      </Box>
+    </Box>
+  )
 }
 
-export default HomePage;
+export default HomePage

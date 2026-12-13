@@ -1,14 +1,18 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
 const { User } = require('../models');
+const { authenticateToken, jwtSecret } = require('../middleware/auth');
 
 const router = express.Router();
 
 // Register new user
 router.post('/register', async (req, res) => {
   try {
-    const { email, password, firstName, lastName } = req.body;
+    const { email, password, firstName, lastName, location } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Email and password are required' });
+    }
     
     // Check if user already exists
     const existingUser = await User.findOne({ where: { email } });
@@ -16,15 +20,13 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
 
-    // Hash password
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-
+    // Password is hashed automatically by the User model hook
     const user = await User.create({
       email,
-      password: hashedPassword,
+      password,
       firstName,
       lastName,
+      location,
     });
 
     res.status(201).json({
@@ -41,8 +43,11 @@ router.post('/register', async (req, res) => {
 // Login user
 router.post('/login', async (req, res) => {
   try {
-    console.log(req.body)
     const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ success: false, message: 'Email and password are required' });
+    }
     
     // Find user by email
     const user = await User.findOne({ where: { email } });
@@ -51,7 +56,7 @@ router.post('/login', async (req, res) => {
     }
 
     // Compare password
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
@@ -59,21 +64,20 @@ router.post('/login', async (req, res) => {
     // Generate JWT token
     const token = jwt.sign(
       { userId: user.id, email: user.email },
-      process.env.JWT_SECRET || 'your-secret-key',
+      jwtSecret,
       { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
     );
 
-    console.log(user)
-
     res.json({
       success: true,
-      message: 'Login successful----',
+      message: 'Login successful',
       token,
       user: {
         id: user.id,
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        role: user.role,
         allowed_menu: user.allowed_menu
       }
     });
@@ -84,21 +88,9 @@ router.post('/login', async (req, res) => {
 });
 
 // Get current user profile
-router.get('/profile', async (req, res) => {
+router.get('/profile', authenticateToken, async (req, res) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
-    
-    if (!token) {
-      return res.status(401).json({ success: false, message: 'No token provided' });
-    }
-
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
-    
-    const user = await User.findByPk(decoded.userId);
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'User not found' });
-    }
+    const user = req.user;
 
     res.json({
       success: true,
@@ -106,7 +98,12 @@ router.get('/profile', async (req, res) => {
         id: user.id,
         email: user.email,
         firstName: user.firstName,
-        lastName: user.lastName
+        lastName: user.lastName,
+        location: user.location,
+        phone: user.phone,
+        avatarUrl: user.avatarUrl,
+        role: user.role,
+        allowed_menu: user.allowed_menu
       }
     });
   } catch (error) {
@@ -115,19 +112,27 @@ router.get('/profile', async (req, res) => {
   }
 });
 
+// Fields a user is allowed to update on their own profile
+const PROFILE_UPDATABLE_FIELDS = [
+  'firstName',
+  'lastName',
+  'location',
+  'phone',
+  'avatarUrl'
+];
+
 // Update profile
-router.put('/profile', async (req, res) => {
+router.put('/profile', authenticateToken, async (req, res) => {
   try {
-    const token = req.headers.authorization?.split(' ')[1];
-    
-    if (!token) {
-      return res.status(401).json({ success: false, message: 'No token provided' });
+    const updateData = {};
+    for (const field of PROFILE_UPDATABLE_FIELDS) {
+      if (req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
-    
-    const [updatedCount] = await User.update(req.body, {
-      where: { id: decoded.userId }
+    const [updatedCount] = await User.update(updateData, {
+      where: { id: req.user.id }
     });
 
     if (updatedCount === 0) {

@@ -1,52 +1,45 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Grid,
+  IconButton,
+  InputAdornment,
+  LinearProgress,
+  MenuItem,
+  Snackbar,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import {
+  Add as AddIcon,
+  ContentCopy as CopyIcon,
+  DeleteOutline as DeleteIcon,
+  EditOutlined as EditIcon,
+  Groups as GroupsIcon,
+  ManageAccounts as LeaderIcon,
+  PaymentsOutlined as TotalIcon,
+  CheckCircleOutline as PaidIcon,
+  Save as SaveIcon,
+  Search as SearchIcon,
+  WhatsApp as WhatsAppIcon,
+} from "@mui/icons-material";
+import { apiFetch, getStoredUser } from "../utils/api";
+import { EmptyState, ModuleTabs, PageHeader, StatCard } from "../components/ui";
+import { JUALAN_TABS } from "../config/navigation";
 
-const INITIAL_FOLDERS = [
-  {
-    id: "S13",
-    label: "📁 S13",
-    color: "#0F6E56",
-    members: ["TC","TFY","TAA","THAH","MSMN","AL","E ZAHID","E SAYUTI","E ABU","E FAJRUL","P AZURA"],
-    amounts: Array(11).fill(0),
-  },
-  {
-    id: "MKN",
-    label: "📁 MKN ++",
-    color: "#185FA5",
-    members: ["T ABIL","T FATEH","TN SYARIF","TN WAJI","E KHUSAIRI","T NHAZANI","TN ANUAR","TN HAMDI","TN FIDA"],
-    amounts: [100,0,0,0,0,100,0,0],
-  },
-  {
-    id: "MUSLIMAH",
-    label: "📁 MUSLIMAH",
-    color: "#993556",
-    members: ["PN KAKAK","P KHAULAH","PN QAYAH","C YAH"],
-    amounts: Array(4).fill(0),
-  },
-  {
-    id: "L_LELAKI",
-    label: "📁 LAIN² LELAKI",
-    color: "#854F0B",
-    members: ["T ABBAD","PAK NANANG","EN NIK H","EN ABE THAI","TN MAAROF","EN P WAHAB","EN IKRIMAH","AM KAMIL","T AMIN","HJ KUDUS","EN YUSNIZA","EN ALI HASAN","EN AROBI","EN KHALID","EN JAFAR","TN RIDWAN"],
-    amounts: [0,0,0,0,0,0,100,0,0,0,0,0,0,100,200],
-  },
-  {
-    id: "L_MUSLIMAH",
-    label: "📁 LAIN2 MUSLIMAH",
-    color: "#72243E",
-    members: ["C AZIE","C K NGAH","C SAKINAH","C ASILAH","C Ita","C YATI","C (OM)","C HAFIZAH","C SAL","C FAH","I GINA"],
-    amounts: [0,0,0,0,0,100,0,0,0,0],
-  },
-  {
-    id: "KOMUNITI",
-    label: "📁 KOMUNITI",
-    color: "#534AB7",
-    members: ["APS","AMCA","DUNGUN","LB","PERAK"],
-    amounts: Array(5).fill(0),
-  },
-];
-//const QUICK_AMOUNTS = [50, 100, 200];
-
-const QUICK_AMOUNTS = [50, 100];
 const MONTHS = [
   { value: 1, label: "Januari" },
   { value: 2, label: "Februari" },
@@ -59,827 +52,808 @@ const MONTHS = [
   { value: 9, label: "September" },
   { value: 10, label: "Oktober" },
   { value: 11, label: "November" },
-  { value: 12, label: "Disember" }
+  { value: 12, label: "Disember" },
 ];
 
 const WEEKS = [
   { value: 1, label: "Minggu 1" },
   { value: 2, label: "Minggu 2" },
   { value: 3, label: "Minggu 3" },
-  { value: 4, label: "Minggu 4" }
+  { value: 4, label: "Minggu 4" },
 ];
 
-const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/jualan`;
+const QUICK_AMOUNTS = [50, 100];
 
-function JualanSabunMinimal() {
-  const [folders, setFolders] = useState([]);
-  const [activeTab, setActiveTab] = useState(0);
-  const [newMemberName, setNewMemberName] = useState("");
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [resetDialog, setResetDialog] = useState(false);
-  const [selectedMonth, setSelectedMonth] = useState(5); // Default Mei
-  const [selectedWeek, setSelectedWeek] = useState(1); // Default Minggu 1
-  const [loading, setLoading] = useState(false);
-  const [recordSaved, setRecordSaved] = useState(false);
-  const [loadingAmounts, setLoadingAmounts] = useState(false);
-  const [snackMsg, setSnackMsg] = useState("");
-  const amountsLoadedRef = useRef(false);
+export default function JualanSabunMinimal() {
+  const currentUser = getStoredUser();
+  const now = new Date();
 
-  // Fetch ahli data from backend
-  useEffect(() => {
-    fetchAhlis();
-  }, []);
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [week, setWeek] = useState(Math.min(4, Math.ceil(now.getDate() / 7)));
+  const [year, setYear] = useState(now.getFullYear());
 
-  // Reset amountsLoadedRef when month/week changes
-  useEffect(() => {
-    amountsLoadedRef.current = false;
-  }, [selectedMonth, selectedWeek]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(currentUser?.role === "admin");
+  const [groups, setGroups] = useState([]);
+  const [usersList, setUsersList] = useState([]);
+  const [amounts, setAmounts] = useState({});
 
-  // Auto-hide snack message after 3 seconds
-  useEffect(() => {
-    if (snackMsg) {
-      const timer = setTimeout(() => {
-        setSnackMsg("");
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [snackMsg]);
+  const [selectedGroupFilter, setSelectedGroupFilter] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Fetch existing amounts from database when month/week changes or folders are loaded
-  useEffect(() => {
-    console.log("useEffect triggered");
-    console.log("selectedMonth",selectedMonth);
-    console.log("selectedWeek",selectedWeek);
+  // Member Add/Edit Dialog
+  const [memberDialog, setMemberDialog] = useState({
+    open: false,
+    folderId: null,
+    folderLabel: "",
+    memberId: null,
+    name: "",
+  });
 
-    if (selectedMonth && selectedWeek && folders.length > 0 && folders[0].members && folders[0].members.length > 0) {
-      // Only fetch if folders are in object format (from API)
-      const isMemberObject = folders[0].members.length > 0 && typeof folders[0].members[0] === 'object' && folders[0].members[0].id !== undefined;
-      if (isMemberObject && !amountsLoadedRef.current) {
-        fetchExistingAmounts();
-        amountsLoadedRef.current = true;
-      }
-    }
-  }, [selectedMonth, selectedWeek, folders]); // Add folders dependency 
+  // Assign Leader Dialog (Admin)
+  const [leaderDialog, setLeaderDialog] = useState({
+    open: false,
+    folderId: null,
+    folderLabel: "",
+    leaderUserId: "",
+    leaderName: "",
+  });
 
-  const fetchExistingAmounts = async () => {
-                      console.log("data");
+  // WhatsApp Preview Dialog
+  const [waDialogOpen, setWaDialogOpen] = useState(false);
 
-    if (loadingAmounts) return; // Prevent multiple simultaneous calls
-    
-    setLoadingAmounts(true);
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/jualan/records/${selectedMonth}/${selectedWeek}/2026`);
-      const data = await response.json();
+  const [toast, setToast] = useState({
+    open: false,
+    message: "",
+    severity: "success",
+  });
 
-      if (data.success && data.data && data.data.details) {
-        console.log("data.data.details",data.data.details);
-        console.log("folders",folders);
-
-        // Create amounts array based on existing data
-        const newFolders = folders.map(folder => {
-          const folderAmounts = new Array(folder.members.length).fill(0);
-          
-          // Find amounts for this folder's members
-          data.data.details.forEach(detail => {
-            console.log("detail",detail);
-            console.log("folder.id",folder.id);
-            console.log("members",folder.members);
-
-            if (detail.folderId === folder.id) {
-               console.log("masukkkk-->",detail.folderId);
-               console.log("folder.members-->",folder.members);
-               console.log("detail.ahliId-->",detail.ahliId);
-               
-              const memberIndex = folder.members.findIndex(m => m.id == detail.ahliId);
-              if (memberIndex !== -1) {
-                folderAmounts[memberIndex] = parseFloat(detail.amount) || 0;
-              }
-            }
-          });
-          
-          return { ...folder, amounts: folderAmounts };
-        });
-        
-        setFolders(newFolders);
-      } else {
-        // Record not found, use INITIAL_FOLDERS with empty amounts
-        console.log("Record not found, using INITIAL_FOLDERS");
-        const initialFoldersWithEmptyAmounts = INITIAL_FOLDERS.map(folder => ({
-          ...folder,
-          amounts: new Array(folder.members.length).fill(0)
-        }));
-        setFolders(initialFoldersWithEmptyAmounts);
-      }
-    } catch (error) {
-      console.error('Error fetching existing amounts:', error);
-      // Reset amounts to 0 if error
-      const resetFolders = folders.map(folder => ({
-        ...folder,
-        amounts: new Array(folder.members.length).fill(0)
-      }));
-      setFolders(resetFolders);
-    } finally {
-      setLoadingAmounts(false);
-    }
+  const showToast = (message, severity = "success") => {
+    setToast({ open: true, message, severity });
   };
 
-  const fetchAhlis = async () => {
-     console.log("fetchAhlis");
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/ahli`);
-      const data = await response.json();
-      
-      if (data.success && data.data) {
-        console.log("data.data",data.data);
-        setFolders(data.data);
-      } else {
-        // Fallback to INITIAL_FOLDERS if API response is invalid
-        setFolders([]);
+  const fetchAll = useCallback(async () => {
+    const kumpulanRes = await apiFetch("/jualan/kumpulan");
+    const fetchedGroups = kumpulanRes?.data || [];
+    const adminFlag = Boolean(kumpulanRes?.isAdmin);
+
+    let users = [];
+    if (adminFlag) {
+      try {
+        const usersRes = await apiFetch("/jualan/users");
+        users = usersRes?.data || [];
+      } catch {
+        // ignore if user fetch fails
       }
-    } catch (error) {
-      console.error('Error fetching ahli:', error);
-      // Fallback to empty array on error
-      setFolders([]);
     }
-  };
 
-  const saveRecord = async () => {
-    setLoading(true);
-    try {
-      const recordData = {
-        month: selectedMonth,
-        week: selectedWeek,
-        year: 2026,
-        totalAmount: grandTotal,
-        totalMembers: totalAhli,
-        paidMembers: totalBayar,
-        status: 'active',
-        details: []
-      };
-
-      // Add folder details
-      folders.forEach((folder, folderIndex) => {
-        (folder.members || []).forEach((member, memberIndex) => {
-          const amount = (folder.amounts || [])[memberIndex] || 0;
-          if (amount > 0) {
-            // Handle both string and object member formats
-            let ahliId;
-            if (typeof member === 'string') {
-              // String format: need to find ahli by name (this won't work properly)
-              console.warn('Cannot save with string member format. Please use ahli API data.');
-              return; // Skip this member
-            } else {
-              // Object format: {id, name}
-              ahliId = member.id;
-            }
-            
-            recordData.details.push({
-              folderId: folder.id,
-              folderLabel: folder.label,
-              ahliId: ahliId,
-              amount: amount
-            });
+    const recordRes = await apiFetch(`/jualan/records/${month}/${week}/${year}`);
+    const nextAmounts = {};
+    if (recordRes?.success && Array.isArray(recordRes?.data?.details)) {
+      const details = recordRes.data.details;
+      fetchedGroups.forEach((grp) => {
+        (grp.members || []).forEach((m) => {
+          const match = details.find(
+            (d) =>
+              d.folderId === grp.id &&
+              ((d.memberId && Number(d.memberId) === Number(m.id)) ||
+                (d.memberName && d.memberName.toLowerCase() === m.name.toLowerCase()))
+          );
+          if (match) {
+            nextAmounts[m.id] = Number(match.amount) || 0;
           }
         });
       });
+    }
 
-      const response = await fetch(`${API_BASE_URL}/records`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(recordData)
-      });
+    return { fetchedGroups, adminFlag, users, nextAmounts };
+  }, [month, week, year]);
 
-      const result = await response.json();
-      if (result.success) {
-        setRecordSaved(true);
-        setTimeout(() => setRecordSaved(false), 3000);
-      }
-    } catch (error) {
-      console.error('Error saving record:', error);
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const { fetchedGroups, adminFlag, users, nextAmounts } = await fetchAll();
+      setIsAdmin(adminFlag);
+      setGroups(fetchedGroups);
+      if (adminFlag) setUsersList(users);
+      setAmounts(nextAmounts);
+    } catch (err) {
+      showToast(err.message || "Gagal memuatkan data jualan sabun", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [fetchAll]);
 
-  const updateAmount = (fi, mi, val) => {
-    const v = Math.max(0, parseInt(val) || 0);
-    setFolders(prev => {
-      const next = prev.map((f, i) => {
-        if (i !== fi) return f;
-        const amounts = [...(f.amounts || [])];
-        amounts[mi] = v;
-        return { ...f, amounts };
+  useEffect(() => {
+    let active = true;
+    fetchAll()
+      .then(({ fetchedGroups, adminFlag, users, nextAmounts }) => {
+        if (!active) return;
+        setIsAdmin(adminFlag);
+        setGroups(fetchedGroups);
+        if (adminFlag) setUsersList(users);
+        setAmounts(nextAmounts);
+      })
+      .catch((err) => {
+        if (active) showToast(err.message || "Gagal memuatkan data jualan sabun", "error");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      return next;
+    return () => {
+      active = false;
+    };
+  }, [fetchAll]);
+
+  const visibleGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return groups.filter((g) => {
+      if (isAdmin && selectedGroupFilter !== "ALL" && g.id !== selectedGroupFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        g.label.toLowerCase().includes(q) ||
+        (g.leaderName || "").toLowerCase().includes(q) ||
+        (g.members || []).some((m) => m.name.toLowerCase().includes(q))
+      );
     });
+  }, [groups, isAdmin, selectedGroupFilter, searchQuery]);
+
+  const stats = useMemo(() => {
+    let totalAmount = 0;
+    let totalMembers = 0;
+    let paidMembers = 0;
+    visibleGroups.forEach((g) => {
+      (g.members || []).forEach((m) => {
+        totalMembers += 1;
+        const amt = Number(amounts[m.id] || 0);
+        totalAmount += amt;
+        if (amt > 0) paidMembers += 1;
+      });
+    });
+    return { totalAmount, totalMembers, paidMembers };
+  }, [visibleGroups, amounts]);
+
+  const handleAmountChange = (memberId, val) => {
+    const num = Math.max(0, Number(val) || 0);
+    setAmounts((prev) => ({ ...prev, [memberId]: num }));
   };
 
-  
-  const addMember = async (fi) => {
-    const name = newMemberName.trim();
-    if (!name) return;
-    
-    // Check if member already exists in this folder
-    const folder = folders[fi];
-    if (folder.members && folder.members.includes(name)) {
-      setSnackMsg(`Ahli "${name}" sudah wujud dalam ${folder.label}`);
-      return;
-    }
-    
+  const handleSaveRecords = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/folders/${folder.id}/members`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          memberName: name,
-          ahliId: null // Could be enhanced to link with Ahli table
-        })
+      setSaving(true);
+      const details = [];
+      groups.forEach((g) => {
+        (g.members || []).forEach((m) => {
+          details.push({
+            folderId: g.id,
+            folderLabel: g.label,
+            memberId: m.id,
+            memberName: m.name,
+            amount: Number(amounts[m.id] || 0),
+          });
+        });
       });
-      
-      const result = await response.json();
-      
-      if (result.success) {
-        // Update local state only once
-        setFolders(prev =>
-          prev.map((f, i) =>
-            i !== fi
-              ? f
-              : { ...f, members: [...(f.members || []), name], amounts: [...(f.amounts || []), 0] }
+
+      await apiFetch("/jualan/records", {
+        method: "POST",
+        body: JSON.stringify({
+          month,
+          week,
+          year,
+          status: "active",
+          replaceAll: isAdmin,
+          details,
+        }),
+      });
+      showToast("Rekod jualan sabun berjaya disimpan!");
+    } catch (err) {
+      showToast(err.message || "Gagal menyimpan rekod", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveMember = async () => {
+    const { folderId, memberId, name } = memberDialog;
+    if (!name.trim()) return;
+    try {
+      if (memberId) {
+        const res = await apiFetch(`/jualan/kumpulan/${folderId}/members/${memberId}`, {
+          method: "PUT",
+          body: JSON.stringify({ name: name.trim() }),
+        });
+        setGroups((prev) =>
+          prev.map((g) =>
+            g.id === folderId
+              ? {
+                  ...g,
+                  members: g.members.map((m) => (m.id === memberId ? res.data : m)),
+                }
+              : g
           )
         );
-        setNewMemberName("");
-        setSnackMsg(`Ahli "${name}" berjaya ditambah ke ${folder.label}`);
+        showToast("Nama anggota dikemas kini");
       } else {
-        setSnackMsg(`Gagal menambah ahli: ${result.error}`);
+        const res = await apiFetch(`/jualan/kumpulan/${folderId}/members`, {
+          method: "POST",
+          body: JSON.stringify({ name: name.trim() }),
+        });
+        setGroups((prev) =>
+          prev.map((g) =>
+            g.id === folderId
+              ? { ...g, members: [...(g.members || []), res.data] }
+              : g
+          )
+        );
+        showToast("Anggota baru berjaya ditambah");
       }
-    } catch (error) {
-      console.error('Error adding member:', error);
-      // Fallback to local update if API fails
-      setFolders(prev =>
-        prev.map((f, i) =>
-          i !== fi
-            ? f
-            : { ...f, members: [...(f.members || []), name], amounts: [...(f.amounts || []), 0] }
-        )
-      );
-      setNewMemberName("");
-      setSnackMsg(`Ahli "${name}" ditambah (offline mode)`);
+      setMemberDialog({ open: false, folderId: null, folderLabel: "", memberId: null, name: "" });
+    } catch (err) {
+      showToast(err.message || "Gagal menyimpan anggota", "error");
     }
   };
 
-  const resetAll = () => {
-    setFolders(INITIAL_FOLDERS.map(f => ({ ...f, amounts: Array(f.members.length).fill(0) })));
-    setResetDialog(false);
-    alert("Data berjaya diset semula");
-  };
-
-  const folderTotal = (f) => (f.amounts || []).reduce((a, b) => a + b, 0);
-  const grandTotal = useMemo(() => folders.reduce((a, f) => a + folderTotal(f), 0), [folders]);
-  const totalAhli = useMemo(() => folders.reduce((a, f) => a + (f.members?.length || 0), 0), [folders]);
-  const totalBayar = useMemo(() => folders.reduce((a, f) => a + (f.amounts || []).filter(x => x > 0).length, 0), [folders]);
-
-  const buildText = () => {
-    const monthName = MONTHS.find(m => m.value === selectedMonth)?.label || "Mei";
-    const weekName = WEEKS.find(w => w.value === selectedWeek)?.label || "Minggu 1";
-    const lines = [`🗓️ *JUALAN SABUN ${monthName.toUpperCase()} 2026*`, `📅 ${weekName}`, ""];
-    folders.forEach(f => {
-      lines.push(`*${f.label}*`);
-      (f.members || []).forEach((m, i) => {
-        const amt = (f.amounts || [])[i] || 0;
-        const memberName = typeof m === 'string' ? m : m.name;
-        lines.push(`${i + 1}. ${memberName.padEnd(16)} ${amt > 0 ? "RM " + amt : "—"}`);
+  const handleDeleteMember = async (folderId, member) => {
+    try {
+      await apiFetch(`/jualan/kumpulan/${folderId}/members/${member.id}`, {
+        method: "DELETE",
       });
-      lines.push(`KEMASUKAN : RM ${folderTotal(f).toLocaleString()}`);
-      lines.push("=================");
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === folderId
+            ? { ...g, members: g.members.filter((m) => m.id !== member.id) }
+            : g
+        )
+      );
+      showToast(`${member.name} dipadam`);
+    } catch (err) {
+      showToast(err.message || "Gagal memadam anggota", "error");
+    }
+  };
+
+  const handleSaveLeader = async () => {
+    const { folderId, leaderUserId, leaderName } = leaderDialog;
+    try {
+      await apiFetch(`/jualan/kumpulan/${folderId}/leader`, {
+        method: "PUT",
+        body: JSON.stringify({
+          leaderUserId: leaderUserId || null,
+          leaderName: leaderName.trim(),
+        }),
+      });
+      setLeaderDialog({ open: false, folderId: null, folderLabel: "", leaderUserId: "", leaderName: "" });
+      showToast("Ketua kumpulan dikemas kini");
+      loadData();
+    } catch (err) {
+      showToast(err.message || "Gagal mengemas kini ketua", "error");
+    }
+  };
+
+  const whatsappReportText = useMemo(() => {
+    const monthName = MONTHS.find((m) => m.value === month)?.label || month;
+    const blocks = visibleGroups.map((g) => {
+      const members = g.members || [];
+      const gTotal = members.reduce((s, m) => s + Number(amounts[m.id] || 0), 0);
+      const rows = members.map((m, idx) => {
+        const prefix = idx === 0 ? "👤 " : `${idx + 1}. `;
+        const amt = Number(amounts[m.id] || 0);
+        return `${prefix}${m.name}${amt > 0 ? ` — RM ${amt}` : ""}`;
+      });
+      return `*📁 ${g.label} :*\nJUMLAH : ${members.length} Orang\n${rows.join("\n")}\nTotal: RM ${gTotal.toLocaleString()}`;
     });
-    lines.push(`\n*JUMLAH : RM ${grandTotal.toLocaleString()}*`);
-    return lines.join("\n");
-  };
+    return `🧼 *LAPORAN JUALAN SABUN (Minggu ${week}, ${monthName} ${year})*\n\n${blocks.join(
+      "\n\n"
+    )}\n\n💰 *JUMLAH KESELURUHAN: RM ${stats.totalAmount.toLocaleString()}*`;
+  }, [visibleGroups, amounts, month, week, year, stats.totalAmount]);
 
-  const copyText = () => {
-    navigator.clipboard.writeText(buildText());
-    alert("Rekap disalin ke clipboard");
+  const handleCopyWhatsApp = async () => {
+    try {
+      await navigator.clipboard.writeText(whatsappReportText);
+      setWaDialogOpen(false);
+      showToast("Laporan WhatsApp berjaya disalin!");
+    } catch {
+      showToast("Gagal menyalin teks", "error");
+    }
   };
-
-  const shareWA = () => {
-    window.open("https://wa.me/?text=" + encodeURIComponent(buildText()), "_blank");
-  };
-
-  const activeFolder = folders[activeTab] || {};
-  const activeFolderTotal = folderTotal(activeFolder);
-  const activePaid = (activeFolder.amounts || []).filter(x => x > 0).length;
 
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#F7FAF9", padding: "16px", fontFamily: "'DM Sans', sans-serif",fontSize: "20px" }}>
-      <div style={{ maxWidth: "680px", margin: "0 auto" }}>
+    <Box>
+      <PageHeader
+        title="Jualan Sabun"
+        subtitle={
+          isAdmin
+            ? "Paparan Admin: semua kumpulan dipaparkan terus ke bawah, atur ketua & urus jualan."
+            : "Paparan Ketua Kumpulan: urus anggota & isi rekod jualan kumpulan anda."
+        }
+        badge={isAdmin ? "Admin • Semua Kumpulan" : "Ketua Kumpulan"}
+        actions={
+          <Stack direction="row" spacing={1} flexWrap="wrap">
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<WhatsAppIcon />}
+              onClick={() => setWaDialogOpen(true)}
+              disabled={visibleGroups.length === 0}
+            >
+              {isAdmin ? "Salin Semua WA" : "Salin WA"}
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<SaveIcon />}
+              onClick={handleSaveRecords}
+              disabled={saving || groups.length === 0}
+            >
+              {saving ? "Menyimpan..." : "Simpan Rekod"}
+            </Button>
+          </Stack>
+        }
+      />
 
-        {/* Header */}
-        <div style={{ marginBottom: "24px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-            <h1 style={{ color: "#0F6E56", margin: 0, fontSize: "24px", fontWeight: 600 }}>
-              🧼 Jualan Sabun
-            </h1>
-            
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-              <button
-                onClick={saveRecord}
-                disabled={loading}
-                style={{
-                  backgroundColor: loading ? "#999" : "#0F6E56",
-                  color: "white",
-                  border: "none",
-                  padding: "8px 16px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: loading ? "not-allowed" : "pointer",
-                  fontWeight: 500,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px"
-                }}
+      <ModuleTabs items={JUALAN_TABS} />
+
+      {/* Period & Filter Controls */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent sx={{ p: 2 }}>
+          <Grid container spacing={2} alignItems="center">
+            <Grid item xs={6} sm={2.5}>
+              <TextField
+                select
+                label="Bulan"
+                value={month}
+                onChange={(e) => setMonth(Number(e.target.value))}
               >
-                {loading ? "⏳" : "💾"} {loading ? "Menyimpan..." : "Simpan Rekod"}
-              </button>
-              
-              {recordSaved && (
-                <div style={{
-                  backgroundColor: "#1D9E75",
-                  color: "white",
-                  padding: "6px 12px",
-                  borderRadius: "4px",
-                  fontSize: "12px",
-                  fontWeight: 500
-                }}>
-                  ✅ Rekod disimpan!
-                </div>
-              )}
-            </div>
-          </div>
-          
-          {/* Month and Week Selection */}
-          <div style={{ display: "flex", gap: "12px", marginBottom: "16px", flexWrap: "wrap" }}>
-            <div style={{ flex: 1, minWidth: "200px" }}>
-              <label style={{ display: "block", fontSize: "12px", color: "#666", marginBottom: "4px", fontWeight: 500 }}>
-                📅 Bulan
-              </label>
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #E8F0ED",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white",
-                  cursor: "pointer"
-                }}
-              >
-                {MONTHS.map(month => (
-                  <option key={month.value} value={month.value}>
-                    {month.label}
-                  </option>
+                {MONTHS.map((m) => (
+                  <MenuItem key={m.value} value={m.value}>
+                    {m.label}
+                  </MenuItem>
                 ))}
-              </select>
-            </div>
-            
-            <div style={{ flex: 1, minWidth: "150px" }}>
-              <label style={{ display: "block", fontSize: "12px", color: "#666", marginBottom: "4px", fontWeight: 500 }}>
-                📆 Minggu
-              </label>
-              <select
-                value={selectedWeek}
-                onChange={(e) => setSelectedWeek(parseInt(e.target.value))}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #E8F0ED",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white",
-                  cursor: "pointer"
-                }}
+              </TextField>
+            </Grid>
+            <Grid item xs={6} sm={2}>
+              <TextField
+                select
+                label="Minggu"
+                value={week}
+                onChange={(e) => setWeek(Number(e.target.value))}
               >
-                {WEEKS.map(week => (
-                  <option key={week.value} value={week.value}>
-                    {week.label}
-                  </option>
+                {WEEKS.map((w) => (
+                  <MenuItem key={w.value} value={w.value}>
+                    {w.label}
+                  </MenuItem>
                 ))}
-              </select>
-            </div>
-          </div>
-          
-          <p style={{ color: "#666", margin: 0, fontSize: "14px" }}>
-            {MONTHS.find(m => m.value === selectedMonth)?.label || "Mei"} 2026 · Rekod kemasukan {WEEKS.find(w => w.value === selectedWeek)?.label || "Minggu 1"}
-          </p>
-        </div>
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={1.5}>
+              <TextField
+                label="Tahun"
+                type="number"
+                value={year}
+                onChange={(e) => setYear(Number(e.target.value) || now.getFullYear())}
+              />
+            </Grid>
 
-        {/* Summary Cards */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "12px", marginBottom: "24px" }}>
-          <div style={{ backgroundColor: "white", padding: "12px", borderRadius: "8px", border: "1px solid #E8F0ED" }}>
-            <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Jumlah Ahli</div>
-            <div style={{ fontSize: "20px", color: "#0F6E56", fontWeight: 600 }}>{totalAhli}</div>
-          </div>
-          <div style={{ backgroundColor: "white", padding: "12px", borderRadius: "8px", border: "1px solid #E8F0ED" }}>
-            <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Sudah Bayar</div>
-            <div style={{ fontSize: "20px", color: "#0F6E56", fontWeight: 600 }}>{totalBayar}</div>
-          </div>
-          <div style={{ backgroundColor: "white", padding: "12px", borderRadius: "8px", border: "1px solid #E8F0ED" }}>
-            <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Kemasukan (RM)</div>
-            <div style={{ fontSize: "20px", color: "#0F6E56", fontWeight: 600 }}>{grandTotal.toLocaleString()}</div>
-          </div>
-        </div>
-
-        {/* Folder Tabs */}
-        <div style={{ backgroundColor: "white", borderRadius: "8px", border: "1px solid #E8F0ED", marginBottom: "16px" }}>
-          <div style={{ display: "flex", borderBottom: "1px solid #E8F0ED", overflowX: "auto" }}>
-            {(folders || []).map((f, i) => {
-              const paid = (f.amounts || []).filter(x => x > 0).length;
-              return (
-                <button
-                  key={f.id}
-                  onClick={() => setActiveTab(i)}
-                  style={{
-                    padding: "12px 18px",
-                    border: "none",
-                    backgroundColor: activeTab === i ? f.color + "20" : "transparent",
-                    color: activeTab === i ? f.color : "#666",
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    borderBottom: activeTab === i ? `2px solid ${f.color}` : "none",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px"
-                  }}
+            {isAdmin && (
+              <Grid item xs={12} sm={3}>
+                <TextField
+                  select
+                  label="Filter Kumpulan"
+                  value={selectedGroupFilter}
+                  onChange={(e) => setSelectedGroupFilter(e.target.value)}
                 >
-                  <span>{f.label.replace("📁 ", "")}</span>
-                  {paid > 0 && (
-                    <span style={{
-                      backgroundColor: f.color + "22",
-                      color: f.color,
-                      padding: "2px 5px",
-                      borderRadius: "4px",
-                      fontSize: "10px",
-                      fontWeight: 500
-                    }}>
-                      {paid}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  <MenuItem value="ALL">Semua Kumpulan ({groups.length})</MenuItem>
+                  {groups.map((g) => (
+                    <MenuItem key={g.id} value={g.id}>
+                      {g.label} — {g.leaderName || "Tiada Ketua"}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            )}
 
-          {/* Folder Header */}
-          <div style={{
-            padding: "16px",
-            backgroundColor: activeFolder.color + "0D",
-            borderBottom: "1px solid #E8F0ED",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}>
-            <div style={{ color: activeFolder.color, fontSize: "14px", fontWeight: 500 }}>
-              {activeFolder.label}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{
-                backgroundColor: activeFolder.color + "20",
-                color: activeFolder.color,
-                padding: "4px 8px",
-                borderRadius: "4px",
-                fontSize: "11px",
-                fontWeight: 500
-              }}>
-                {activePaid}/{(activeFolder.members || []).length} bayar
-              </span>
-              <span style={{ color: activeFolder.color, fontSize: "14px", fontWeight: 500 }}>
-                RM {activeFolderTotal.toLocaleString()}
-              </span>
-            </div>
-          </div>
-
-          {/* Member Rows */}
-          <div>
-            {(activeFolder.members || []).map((member, mi) => {
-              const amt = (activeFolder.amounts || [])[mi] || 0;
-              const name = typeof member === 'string' ? member : member.name;
-              const paid = amt > 0;
-              return (
-                <div
-                  key={mi}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    padding: "12px 16px",
-                    borderBottom: "1px solid #E8F0ED",
-                    backgroundColor: paid ? activeFolder.color + "06" : "transparent"
-                  }}
-                >
-                  <span style={{ color: "#999", fontSize: "12px", minWidth: "20px", textAlign: "right" }}>
-                    {mi + 1}.
-                  </span>
-
-                  <span style={{ fontSize: "16px", color: paid ? activeFolder.color : "#ccc" }}>
-                    {paid ? "✓" : "○"}
-                  </span>
-
-                  <span style={{ flex: 1, fontSize: "14px", fontWeight: paid ? 500 : 400, color: paid ? "#333" : "#666" }}>
-                    {name}
-                  </span>
-
-                  {/* Quick amount chips */}
-                  <div style={{ display: "flex", gap: "4px" }}>
-                    {QUICK_AMOUNTS.map(q => (
-                      <button
-                        key={q}
-                        onClick={() => updateAmount(activeTab, mi, amt === q ? 0 : q)}
-                        style={{
-                          padding: "4px 8px",
-                          border: "1px solid",
-                          borderColor: amt === q ? activeFolder.color : "#E8F0ED",
-                          backgroundColor: amt === q ? activeFolder.color : "transparent",
-                          color: amt === q ? "#fff" : "#666",
-                          borderRadius: "4px",
-                          fontSize: "11px",
-                          cursor: "pointer"
-                        }}
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-
-                  <input
-                    type="number"
-                    value={amt === 0 ? "" : amt}
-                    onChange={e => updateAmount(activeTab, mi, e.target.value)}
-                    placeholder="0"
-                    style={{
-                      width: "80px",
-                      padding: "4px 8px",
-                      border: "1px solid",
-                      borderColor: paid ? activeFolder.color : "#E8F0ED",
-                      borderRadius: "4px",
-                      fontSize: "13px",
-                      textAlign: "right"
-                    }}
-                  />
-                </div>
-              );
-            })}
-
-            {/* Add Member Row */}
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", padding: "12px 16px", borderTop: "1px dashed #E8F0ED" }}>
-              <span style={{ fontSize: "16px", color: "#ccc" }}>+</span>
-              <input
-                type="text"
-                value={newMemberName}
-                onChange={e => setNewMemberName(e.target.value)}
-                placeholder="Nama ahli baru..."
-                onKeyDown={e => e.key === "Enter" && addMember(activeTab)}
-                style={{
-                  flex: 1,
-                  padding: "4px 8px",
-                  border: "1px solid #E8F0ED",
-                  borderRadius: "4px",
-                  fontSize: "13px"
+            <Grid item xs={12} sm={isAdmin ? 3 : 6}>
+              <TextField
+                placeholder="Cari nama anggota..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon fontSize="small" color="action" />
+                    </InputAdornment>
+                  ),
                 }}
               />
-              <button
-                onClick={() => addMember(activeTab)}
-                disabled={!newMemberName.trim()}
-                style={{
-                  padding: "4px 12px",
-                  border: `1px solid ${activeFolder.color}`,
-                  backgroundColor: "transparent",
-                  color: activeFolder.color,
-                  borderRadius: "4px",
-                  fontSize: "12px",
-                  cursor: newMemberName.trim() ? "pointer" : "not-allowed",
-                  opacity: newMemberName.trim() ? 1 : 0.5
-                }}
-              >
-                TAMBAH
-              </button>
-            </div>
-          </div>
+            </Grid>
+          </Grid>
+        </CardContent>
+      </Card>
 
-          {/* Footer */}
-          <div style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "16px",
-            backgroundColor: "#F7FAF9",
-            borderTop: "1px solid #E8F0ED"
-          }}>
-            <span style={{ fontSize: "12px", color: "#666" }}>Kemasukan {activeFolder.label}</span>
-            <span style={{ color: activeFolder.color, fontSize: "14px", fontWeight: 500 }}>
-              RM {activeFolderTotal.toLocaleString()}
-            </span>
-          </div>
-        </div>
+      {/* Summary Stats */}
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={4}>
+          <StatCard
+            label="Jumlah Kutipan"
+            value={`RM ${stats.totalAmount.toLocaleString()}`}
+            icon={<TotalIcon />}
+            color="#0F6E4F"
+            softBg="#E6F4EE"
+          />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <StatCard
+            label="Anggota Bayar"
+            value={`${stats.paidMembers} / ${stats.totalMembers}`}
+            icon={<PaidIcon />}
+            color="#1A6DB5"
+            softBg="#E8F1FA"
+          />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <StatCard
+            label="Kumpulan Dipaparkan"
+            value={visibleGroups.length}
+            icon={<GroupsIcon />}
+            color="#7C4DDB"
+            softBg="#F2EDFC"
+          />
+        </Grid>
+      </Grid>
 
-        {/* Grand Total */}
-        <div style={{
-          backgroundColor: "#0F6E56" + "08",
-          border: "1px solid #0F6E56" + "30",
-          borderRadius: "8px",
-          padding: "16px",
-          marginBottom: "16px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between"
-        }}>
-          <span style={{ fontSize: "14px", color: "#666" }}>Jumlah Keseluruhan</span>
-          <span style={{ fontSize: "20px", color: "#0F6E56", fontWeight: 600 }}>
-            RM {grandTotal.toLocaleString()}
-          </span>
-        </div>
-
-        {/* Action Buttons */}
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <button
-            onClick={shareWA}
-            style={{
-              backgroundColor: "#25D366",
-              color: "white",
-              border: "none",
-              padding: "8px 16px",
-              borderRadius: "6px",
-              fontSize: "14px",
-              cursor: "pointer",
-              flex: 1,
-              minWidth: "140px"
-            }}
-          >
-            📱 Share ke WhatsApp
-          </button>
-          <button
-            onClick={() => setPreviewOpen(true)}
-            style={{
-              backgroundColor: "transparent",
-              color: "#0F6E56",
-              border: "1px solid #0F6E56",
-              padding: "8px 16px",
-              borderRadius: "6px",
-              fontSize: "14px",
-              cursor: "pointer",
-              flex: 1,
-              minWidth: "120px"
-            }}
-          >
-            👁️ Lihat Rekap
-          </button>
-          <button
-            onClick={copyText}
-            style={{
-              backgroundColor: "transparent",
-              color: "#666",
-              border: "1px solid #E8F0ED",
-              padding: "8px 16px",
-              borderRadius: "6px",
-              fontSize: "14px",
-              cursor: "pointer"
-            }}
-          >
-            📋 Salin
-          </button>
-        </div>
-      </div>
-
-      {/* Preview Modal */}
-      {previewOpen && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000
-        }}>
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: "8px",
-            maxWidth: "500px",
-            width: "90%",
-            maxHeight: "80vh",
-            overflow: "auto"
-          }}>
-            <div style={{ padding: "16px", borderBottom: "1px solid #E8F0ED" }}>
-              <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 500 }}>👁️ Rekap Jualan Sabun</h3>
-            </div>
-            <div style={{ padding: "16px" }}>
-              <pre style={{
-                fontFamily: "monospace",
-                fontSize: "12px",
-                whiteSpace: "pre-wrap",
-                backgroundColor: "#F7FAF9",
-                padding: "12px",
-                borderRadius: "4px",
-                margin: 0
-              }}>
-                {buildText()}
-              </pre>
-            </div>
-            <div style={{ padding: "16px", borderTop: "1px solid #E8F0ED", display: "flex", gap: "8px" }}>
-              <button onClick={copyText} style={{ padding: "4px 12px", border: "1px solid #E8F0ED", borderRadius: "4px", fontSize: "12px" }}>
-                📋 Salin
-              </button>
-              <button onClick={shareWA} style={{ padding: "4px 12px", backgroundColor: "#25D366", color: "white", border: "none", borderRadius: "4px", fontSize: "12px" }}>
-                📱 Share WA
-              </button>
-              <button onClick={() => setPreviewOpen(false)} style={{ padding: "4px 12px", border: "1px solid #E8F0ED", borderRadius: "4px", fontSize: "12px" }}>
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Reset Dialog */}
-      {resetDialog && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000
-        }}>
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: "8px",
-            maxWidth: "300px",
-            width: "90%"
-          }}>
-            <div style={{ padding: "16px" }}>
-              <h3 style={{ margin: "0 0 12px 0", fontSize: "15px", fontWeight: 500 }}>Set semula data?</h3>
-              <p style={{ margin: 0, fontSize: "14px", color: "#666" }}>
-                Semua kemasukan akan dipadam dan dikembalikan ke asal. Tindakan ini tidak boleh dibatalkan.
-              </p>
-            </div>
-            <div style={{ padding: "16px", borderTop: "1px solid #E8F0ED", display: "flex", gap: "8px", justifyContent: "flex-end" }}>
-              <button onClick={() => setResetDialog(false)} style={{ padding: "4px 12px", border: "1px solid #E8F0ED", borderRadius: "4px", fontSize: "12px" }}>
-                Batal
-              </button>
-              <button onClick={resetAll} style={{ padding: "4px 12px", backgroundColor: "#d32f2f", color: "white", border: "none", borderRadius: "4px", fontSize: "12px" }}>
-                Set Semula
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Snack Message */}
-      {snackMsg && (
-        <div style={{
-          position: "fixed",
-          bottom: "20px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          backgroundColor: "#333",
-          color: "white",
-          padding: "12px 20px",
-          borderRadius: "4px",
-          fontSize: "14px",
-          zIndex: 1001,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-          animation: "slideUp 0.3s ease-out"
-        }}>
-          {snackMsg}
-        </div>
-      )}
-      
-      <style jsx>{`
-        @keyframes slideUp {
-          from {
-            transform: translateX(-50%) translateY(100%);
-            opacity: 0;
+      {/* Main Content: Direct Stacked Kumpulan List (No Tabs) */}
+      {loading ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : visibleGroups.length === 0 ? (
+        <EmptyState
+          icon={<GroupsIcon fontSize="large" />}
+          title={
+            isAdmin
+              ? "Tiada kumpulan ditemui"
+              : "Anda belum ditetapkan sebagai Ketua Kumpulan"
           }
-          to {
-            transform: translateX(-50%) translateY(0);
-            opacity: 1;
+          description={
+            isAdmin
+              ? "Cuba tukar tapisan kumpulan atau kata kunci carian."
+              : "Sila hubungi Admin untuk menetapkan anda sebagai ketua kepada salah satu kumpulan."
           }
+        />
+      ) : (
+        <Stack spacing={3}>
+          {visibleGroups.map((g) => {
+            const members = g.members || [];
+            const gTotal = members.reduce((s, m) => s + Number(amounts[m.id] || 0), 0);
+            const gPaid = members.filter((m) => Number(amounts[m.id] || 0) > 0).length;
+            const pct = members.length > 0 ? Math.round((gPaid / members.length) * 100) : 0;
+
+            return (
+              <Card key={g.id} sx={{ overflow: "hidden" }}>
+                {/* Kumpulan Header */}
+                <Box
+                  sx={{
+                    px: 2.5,
+                    py: 2,
+                    bgcolor: "brand.50",
+                    borderBottom: "1px solid",
+                    borderColor: "divider",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 1.5,
+                  }}
+                >
+                  <Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                      <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                        📁 {g.label} :
+                      </Typography>
+                      <Chip
+                        size="small"
+                        label={`JUMLAH : ${members.length} Orang`}
+                        color="primary"
+                        variant="outlined"
+                      />
+                      <Chip
+                        size="small"
+                        label={`RM ${gTotal.toLocaleString()}`}
+                        color="success"
+                      />
+                    </Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                      Ketua: <strong>{g.leaderName || "Belum ditetapkan"}</strong>
+                      {g.leaderUser?.email ? ` (${g.leaderUser.email})` : ""} • {gPaid}/{members.length} bayar ({pct}%)
+                    </Typography>
+                  </Box>
+
+                  <Stack direction="row" spacing={1}>
+                    {isAdmin && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<LeaderIcon fontSize="small" />}
+                        onClick={() =>
+                          setLeaderDialog({
+                            open: true,
+                            folderId: g.id,
+                            folderLabel: g.label,
+                            leaderUserId: g.leaderUserId || "",
+                            leaderName: g.leaderName || "",
+                          })
+                        }
+                      >
+                        Atur Ketua
+                      </Button>
+                    )}
+                    <Button
+                      size="small"
+                      variant="contained"
+                      startIcon={<AddIcon fontSize="small" />}
+                      onClick={() =>
+                        setMemberDialog({
+                          open: true,
+                          folderId: g.id,
+                          folderLabel: g.label,
+                          memberId: null,
+                          name: "",
+                        })
+                      }
+                    >
+                      Tambah Anggota
+                    </Button>
+                  </Stack>
+                </Box>
+
+                <LinearProgress variant="determinate" value={pct} sx={{ height: 4, borderRadius: 0 }} />
+
+                {/* Numbered Members List */}
+                <Box sx={{ divideY: "1px solid" }}>
+                  {members.map((m, idx) => {
+                    const amt = Number(amounts[m.id] || 0);
+                    const prefix = idx === 0 ? "👤" : `${idx + 1}.`;
+
+                    return (
+                      <Box
+                        key={m.id}
+                        sx={{
+                          px: 2.5,
+                          py: 1.25,
+                          display: "flex",
+                          flexDirection: { xs: "column", sm: "row" },
+                          alignItems: { xs: "stretch", sm: "center" },
+                          justifyContent: "space-between",
+                          gap: 1.5,
+                          borderBottom: idx < members.length - 1 ? "1px solid" : "none",
+                          borderColor: "divider",
+                          "&:hover": { bgcolor: "grey.25" },
+                        }}
+                      >
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, minWidth: 0 }}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              width: 26,
+                              fontWeight: 700,
+                              color: idx === 0 ? "primary.main" : "text.secondary",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {prefix}
+                          </Typography>
+                          <Typography variant="body2" sx={{ fontWeight: idx === 0 ? 700 : 500 }} noWrap>
+                            {m.name}
+                          </Typography>
+                          {(idx === 0 || m.isLeader) && (
+                            <Chip label="Ketua" size="small" color="primary" sx={{ height: 20, fontSize: "0.68rem" }} />
+                          )}
+                        </Box>
+
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                          {QUICK_AMOUNTS.map((qa) => (
+                            <Button
+                              key={qa}
+                              size="small"
+                              variant={amt === qa ? "contained" : "outlined"}
+                              onClick={() => handleAmountChange(m.id, amt === qa ? 0 : qa)}
+                              sx={{ minWidth: 64, px: 1 }}
+                            >
+                              RM {qa}
+                            </Button>
+                          ))}
+                          <TextField
+                            type="number"
+                            value={amt}
+                            onChange={(e) => handleAmountChange(m.id, e.target.value)}
+                            sx={{ width: 105 }}
+                            InputProps={{
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <Typography variant="caption">RM</Typography>
+                                </InputAdornment>
+                              ),
+                            }}
+                            inputProps={{ min: 0 }}
+                          />
+                          <Tooltip title="Edit Anggota">
+                            <IconButton
+                              size="small"
+                              onClick={() =>
+                                setMemberDialog({
+                                  open: true,
+                                  folderId: g.id,
+                                  folderLabel: g.label,
+                                  memberId: m.id,
+                                  name: m.name,
+                                })
+                              }
+                            >
+                              <EditIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Hapus Anggota">
+                            <IconButton
+                              size="small"
+                              color="error"
+                              onClick={() => handleDeleteMember(g.id, m)}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                </Box>
+              </Card>
+            );
+          })}
+        </Stack>
+      )}
+
+      {/* Add / Edit Member Dialog */}
+      <Dialog
+        open={memberDialog.open}
+        onClose={() =>
+          setMemberDialog({ open: false, folderId: null, folderLabel: "", memberId: null, name: "" })
         }
-      `}</style>
-    </div>
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>
+          {memberDialog.memberId
+            ? `Edit Anggota (${memberDialog.folderLabel})`
+            : `Tambah Anggota (${memberDialog.folderLabel})`}
+        </DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            sx={{ mt: 1 }}
+            label="Nama Anggota"
+            placeholder="Contoh: Tuan Ahmad"
+            value={memberDialog.name}
+            onChange={(e) => setMemberDialog((prev) => ({ ...prev, name: e.target.value }))}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() =>
+              setMemberDialog({ open: false, folderId: null, folderLabel: "", memberId: null, name: "" })
+            }
+          >
+            Batal
+          </Button>
+          <Button variant="contained" onClick={handleSaveMember} disabled={!memberDialog.name.trim()}>
+            Simpan
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Admin: Assign Leader Dialog */}
+      <Dialog
+        open={leaderDialog.open}
+        onClose={() =>
+          setLeaderDialog({ open: false, folderId: null, folderLabel: "", leaderUserId: "", leaderName: "" })
+        }
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>Atur Ketua — {leaderDialog.folderLabel}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <TextField
+              select
+              label="Pilih Akaun User (Ketua Link)"
+              value={leaderDialog.leaderUserId}
+              onChange={(e) => {
+                const uid = e.target.value;
+                const u = usersList.find((x) => Number(x.id) === Number(uid));
+                const fullName = u
+                  ? [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email
+                  : leaderDialog.leaderName;
+                setLeaderDialog((prev) => ({
+                  ...prev,
+                  leaderUserId: uid,
+                  leaderName: prev.leaderName || fullName,
+                }));
+              }}
+            >
+              <MenuItem value="">— Tiada Akaun Dipautkan —</MenuItem>
+              {usersList.map((u) => {
+                const label = [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email;
+                return (
+                  <MenuItem key={u.id} value={u.id}>
+                    {label} ({u.email})
+                  </MenuItem>
+                );
+              })}
+            </TextField>
+
+            <TextField
+              label="Nama Paparan Ketua"
+              value={leaderDialog.leaderName}
+              onChange={(e) => setLeaderDialog((prev) => ({ ...prev, leaderName: e.target.value }))}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() =>
+              setLeaderDialog({ open: false, folderId: null, folderLabel: "", leaderUserId: "", leaderName: "" })
+            }
+          >
+            Batal
+          </Button>
+          <Button variant="contained" onClick={handleSaveLeader}>
+            Simpan Ketua
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* WhatsApp Preview Dialog */}
+      <Dialog open={waDialogOpen} onClose={() => setWaDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Pratonton Laporan WhatsApp</DialogTitle>
+        <Divider />
+        <DialogContent>
+          <Box
+            component="pre"
+            sx={{
+              p: 2,
+              borderRadius: 2,
+              bgcolor: "grey.50",
+              border: "1px solid",
+              borderColor: "divider",
+              whiteSpace: "pre-wrap",
+              fontFamily: "monospace",
+              fontSize: "0.8rem",
+              maxHeight: 360,
+              overflowY: "auto",
+            }}
+          >
+            {whatsappReportText}
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setWaDialogOpen(false)}>Tutup</Button>
+          <Button variant="contained" startIcon={<CopyIcon />} onClick={handleCopyWhatsApp}>
+            Salin Teks
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={2600}
+        onClose={() => setToast((prev) => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert severity={toast.severity} variant="filled" sx={{ borderRadius: 2.5 }}>
+          {toast.message}
+        </Alert>
+      </Snackbar>
+    </Box>
   );
 }
-
-export default JualanSabunMinimal;

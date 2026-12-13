@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(git)",
+      "Exec(grep)",
+      "Exec(head)",
+      "Exec(cat)",
+      "Exec(sed)",
+      "Exec(test)",
+      "Exec(node)",
+      "Exec(diff)",
+      "Exec(ls)",
+      "Exec(mkdir)",
+      "Exec(rmdir)",
+      "Exec(npx vite)",
+      "Exec(npm uninstall)"
+    ]
+  }
+}

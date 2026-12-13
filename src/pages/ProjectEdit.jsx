@@ -1,7 +1,68 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  Grid,
+  IconButton,
+  MenuItem,
+  TextField,
+  Typography,
+} from "@mui/material";
+import {
+  CloudUpload as UploadIcon,
+  DeleteOutline as DeleteIcon,
+} from "@mui/icons-material";
 import { projectAPI } from "../api/project";
 import { uploadMultipleToCloudinary } from "../utils/cloudinary";
+import { PageHeader } from "../components/ui";
+
+const TYPE_OPTIONS = [
+  { value: "pejabat", label: "Pejabat" },
+  { value: "tanah", label: "Tanah" },
+  { value: "premis", label: "Premis" },
+  { value: "kilang", label: "Kilang" },
+  { value: "gudang", label: "Gudang" },
+  { value: "kedai", label: "Kedai" },
+  { value: "lain-lain", label: "Lain-lain" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Aktif" },
+  { value: "inactive", label: "Tidak Aktif" },
+  { value: "pending", label: "Pending" },
+  { value: "completed", label: "Selesai" },
+];
+
+const NEGARA_OPTIONS = ["Malaysia", "Thailand", "Indonesia", "Mesir", "Arab Saudi", "Eropa"];
+
+function ImageThumb({ src, onRemove }) {
+  return (
+    <Box sx={{ position: "relative", borderRadius: 1, overflow: "hidden", aspectRatio: "16/9" }}>
+      <Box
+        component="img"
+        src={src}
+        alt=""
+        sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+      />
+      <IconButton
+        onClick={onRemove}
+        size="small"
+        sx={{
+          position: "absolute", top: 6, right: 6,
+          bgcolor: "rgba(0,0,0,0.55)", color: "#fff",
+          "&:hover": { bgcolor: "error.main" },
+        }}
+      >
+        <DeleteIcon fontSize="small" />
+      </IconButton>
+    </Box>
+  );
+}
 
 function ProjectEdit() {
   const { id } = useParams();
@@ -10,36 +71,19 @@ function ProjectEdit() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
-  
-  // Form states
+
   const [formData, setFormData] = useState({
-    id: "",
-    name: "",
-    type: "pejabat",
-    status: "active",
-    address: "",
-    city: "",
-    negri: "",
-    negara: "Malaysia",
-    syarikat: "",
-    latitude: "",
-    longitude: "",
-    description: "",
-    image_urls: [],
-    phone: "",
-    manager: "",
-    stock: 0,
-    orders: 0
+    id: "", name: "", type: "pejabat", status: "active",
+    address: "", city: "", negri: "", negara: "Malaysia",
+    syarikat: "", latitude: "", longitude: "", description: "",
+    image_urls: [], phone: "", manager: "", stock: 0, orders: 0,
   });
-  
-  // Image upload states
+
   const [newImages, setNewImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
 
   useEffect(() => {
-    if (id) {
-      fetchProject();
-    }
+    if (id) fetchProject();
   }, [id]);
 
   const fetchProject = async () => {
@@ -47,7 +91,6 @@ function ProjectEdit() {
       setLoading(true);
       const token = localStorage.getItem('token');
       const data = await projectAPI.getProjectById(id, token);
-      
       if (data.success) {
         setProject(data.data);
         setFormData({
@@ -67,11 +110,10 @@ function ProjectEdit() {
           phone: data.data.phone || "",
           manager: data.data.manager || "",
           stock: data.data.stock || 0,
-          orders: data.data.orders || 0
+          orders: data.data.orders || 0,
         });
       }
     } catch (err) {
-      console.error('Error fetching project:', err);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -81,15 +123,12 @@ function ProjectEdit() {
   const handleImageUpload = (e) => {
     const files = Array.from(e.target.files);
     setNewImages([...newImages, ...files]);
-    
-    // Create previews
     files.forEach(file => {
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreviews(prev => [...prev, reader.result]);
-      };
+      reader.onloadend = () => setImagePreviews(prev => [...prev, reader.result]);
       reader.readAsDataURL(file);
     });
+    e.target.value = "";
   };
 
   const removeNewImage = (index) => {
@@ -98,42 +137,36 @@ function ProjectEdit() {
   };
 
   const removeExistingImage = (index) => {
-    const updatedUrls = formData.image_urls.filter((_, i) => i !== index);
-    setFormData({...formData, image_urls: updatedUrls});
+    setFormData({ ...formData, image_urls: formData.image_urls.filter((_, i) => i !== index) });
   };
 
   const handleSave = async () => {
     try {
       setSaving(true);
-      
       let uploadedUrls = [];
-      
-      // Upload new images to Cloudinary if any
+
       if (newImages.length > 0) {
         try {
           const uploadResults = await uploadMultipleToCloudinary(newImages, 'projects', 'customer');
           uploadedUrls = uploadResults.map(result => result.url);
         } catch (uploadErr) {
-          console.error('Error uploading images:', uploadErr);
           alert('Gagal memuat naik gambar. Sila cuba lagi.');
           return;
         }
       }
-      
+
       const updatedFormData = {
         ...formData,
-        image_urls: [...formData.image_urls, ...uploadedUrls]
+        image_urls: [...formData.image_urls, ...uploadedUrls],
       };
-      
+
       const token = localStorage.getItem('token');
       const data = await projectAPI.updateProject(id, updatedFormData, token);
-      
       if (data.success) {
         alert('Projek berjaya dikemaskini!');
         navigate('/projects');
       }
     } catch (err) {
-      console.error('Error saving project:', err);
       alert('Gagal menyimpan projek');
     } finally {
       setSaving(false);
@@ -141,392 +174,184 @@ function ProjectEdit() {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Adakah anda pasti mahu memadam projek ini?')) {
-      return;
-    }
-    
+    if (!window.confirm('Adakah anda pasti mahu memadam projek ini?')) return;
     try {
       const token = localStorage.getItem('token');
       const data = await projectAPI.deleteProject(id, token);
-      
       if (data.success) {
         alert('Projek berjaya dipadam!');
         navigate('/projects');
       }
     } catch (err) {
-      console.error('Error deleting project:', err);
       alert('Gagal memadam projek');
     }
   };
 
   if (loading) {
     return (
-      <div style={{ padding: "20px", textAlign: "center" }}>
-        <div style={{ fontSize: "18px", color: "#666" }}>Loading...</div>
-      </div>
+      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+        <CircularProgress />
+      </Box>
     );
   }
 
   if (error) {
     return (
-      <div style={{ padding: "20px", textAlign: "center" }}>
-        <div style={{ fontSize: "18px", color: "#EF4444" }}>Error: {error}</div>
-      </div>
+      <Box>
+        <PageHeader title="Edit Projek" backTo="/projects" />
+        <Alert severity="error">Ralat: {error}</Alert>
+      </Box>
     );
   }
 
-  const getTypeLabel = (type) => {
-    const labels = {
-      pejabat: '🏢 Pejabat',
-      tanah: '🌾 Tanah',
-      premis: '🏗️ Premis',
-      kilang: '🏭 Kilang',
-      gudang: '📦 Gudang',
-      kedai: '🏪 Kedai',
-      'lain-lain': '📌 Lain-lain'
-    };
-    return labels[type] || type;
-  };
+  const set = (field) => (e) => setFormData({ ...formData, [field]: e.target.value });
+  const typeLabel = TYPE_OPTIONS.find(t => t.value === formData.type)?.label || formData.type;
 
   return (
-    <div style={{ padding: "20px", maxWidth: "1200px", margin: "0 auto" }}>
-      {/* Header */}
-      <div style={{ marginBottom: "24px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div>
-          <button
-            onClick={() => navigate('/projects')}
-            style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid #E4EDEA", backgroundColor: "white", cursor: "pointer", fontSize: "14px", marginBottom: "12px" }}
-          >
-            ← Kembali
-          </button>
-          <h1 style={{ fontSize: "28px", fontWeight: 700, color: "#0A1F17", marginBottom: "8px" }}>
-            Edit Projek
-          </h1>
-          <p style={{ fontSize: "14px", color: "#666" }}>
-            {formData.name} - {getTypeLabel(formData.type)}
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: "12px" }}>
-          <button
-            onClick={handleDelete}
-            style={{ padding: "10px 20px", borderRadius: "8px", border: "none", backgroundColor: "#EF4444", color: "white", cursor: "pointer", fontSize: "14px", fontWeight: 600 }}
-          >
-            Padam
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            style={{ padding: "10px 20px", borderRadius: "8px", border: "none", backgroundColor: "#0A3D2E", color: "white", cursor: saving ? "not-allowed" : "pointer", fontSize: "14px", fontWeight: 600, opacity: saving ? 0.6 : 1 }}
-          >
-            {saving ? 'Menyimpan...' : 'Simpan'}
-          </button>
-        </div>
-      </div>
+    <Box>
+      <PageHeader
+        title="Edit Projek"
+        subtitle={`${formData.name} · ${typeLabel}`}
+        backTo="/projects"
+        actions={
+          <>
+            <Button variant="outlined" color="error" onClick={handleDelete}>Padam</Button>
+            <Button variant="contained" onClick={handleSave} disabled={saving}>
+              {saving ? 'Menyimpan…' : 'Simpan'}
+            </Button>
+          </>
+        }
+      />
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
+      <Grid container spacing={3}>
         {/* Left Column - Form */}
-        <div style={{ backgroundColor: "white", padding: "24px", borderRadius: "12px", border: "1px solid #E4EDEA" }}>
-          <h2 style={{ fontSize: "18px", fontWeight: 700, marginBottom: "20px", color: "#0A1F17" }}>
-            Maklumat Projek
-          </h2>
-          
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>ID Projek</label>
-              <input
-                type="text"
-                value={formData.id}
-                disabled
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px", backgroundColor: "#F5F5F5" }}
-              />
-            </div>
-            
-            <div>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Nama Projek *</label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({...formData, name: e.target.value})}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-              />
-            </div>
-            
-            <div style={{ display: "flex", gap: "12px" }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Jenis</label>
-                <select
-                  value={formData.type}
-                  onChange={(e) => setFormData({...formData, type: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                >
-                  <option value="pejabat">Pejabat</option>
-                  <option value="tanah">Tanah</option>
-                  <option value="premis">Premis</option>
-                  <option value="kilang">Kilang</option>
-                  <option value="gudang">Gudang</option>
-                  <option value="kedai">Kedai</option>
-                  <option value="lain-lain">Lain-lain</option>
-                </select>
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Status</label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({...formData, status: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                >
-                  <option value="active">Aktif</option>
-                  <option value="inactive">Tidak Aktif</option>
-                  <option value="pending">Pending</option>
-                  <option value="completed">Selesai</option>
-                </select>
-              </div>
-            </div>
-            
-            <div>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Alamat</label>
-              <input
-                type="text"
-                value={formData.address}
-                onChange={(e) => setFormData({...formData, address: e.target.value})}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-              />
-            </div>
-            
-            <div style={{ display: "flex", gap: "12px" }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Bandar</label>
-                <input
-                  type="text"
-                  value={formData.city}
-                  onChange={(e) => setFormData({...formData, city: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Negeri</label>
-                <input
-                  type="text"
-                  value={formData.negri}
-                  onChange={(e) => setFormData({...formData, negri: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                />
-              </div>
-            </div>
-            
-            <div>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Negara</label>
-              <select
-                value={formData.negara}
-                onChange={(e) => setFormData({...formData, negara: e.target.value})}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-              >
-                <option value="Malaysia">Malaysia</option>
-                <option value="Thailand">Thailand</option>
-                <option value="Indonesia">Indonesia</option>
-                <option value="Mesir">Mesir</option>
-                <option value="Arab Saudi">Arab Saudi</option>
-                <option value="Eropa">Eropa</option>
-              </select>
-            </div>
-            
-            <div>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Syarikat</label>
-              <input
-                type="text"
-                value={formData.syarikat}
-                onChange={(e) => setFormData({...formData, syarikat: e.target.value})}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-              />
-            </div>
-            
-            <div style={{ display: "flex", gap: "12px" }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Latitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={formData.latitude}
-                  onChange={(e) => setFormData({...formData, latitude: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Longitude</label>
-                <input
-                  type="number"
-                  step="any"
-                  value={formData.longitude}
-                  onChange={(e) => setFormData({...formData, longitude: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                />
-              </div>
-            </div>
-            
-            <div>
-              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Penerangan</label>
-              <textarea
-                value={formData.description}
-                onChange={(e) => setFormData({...formData, description: e.target.value})}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px", minHeight: "100px" }}
-              />
-            </div>
-            
-            <div style={{ display: "flex", gap: "12px" }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Telefon</label>
-                <input
-                  type="text"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "6px" }}>Pengurus</label>
-                <input
-                  type="text"
-                  value={formData.manager}
-                  onChange={(e) => setFormData({...formData, manager: e.target.value})}
-                  style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #E4EDEA", fontSize: "14px" }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+        <Grid item xs={12} md={7}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" sx={{ mb: 2.5 }}>Maklumat Projek</Typography>
+              <Grid container spacing={2}>
+                <Grid item xs={12}>
+                  <TextField fullWidth label="ID Projek" value={formData.id} disabled />
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField fullWidth required label="Nama Projek" value={formData.name} onChange={set("name")} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField select fullWidth label="Jenis" value={formData.type} onChange={set("type")}>
+                    {TYPE_OPTIONS.map(o => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField select fullWidth label="Status" value={formData.status} onChange={set("status")}>
+                    {STATUS_OPTIONS.map(o => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField fullWidth label="Alamat" value={formData.address} onChange={set("address")} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Bandar" value={formData.city} onChange={set("city")} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Negeri" value={formData.negri} onChange={set("negri")} />
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField select fullWidth label="Negara" value={formData.negara} onChange={set("negara")}>
+                    {NEGARA_OPTIONS.map(n => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField fullWidth label="Syarikat" value={formData.syarikat} onChange={set("syarikat")} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth type="number" label="Latitude" value={formData.latitude}
+                    onChange={set("latitude")} inputProps={{ step: "any" }} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth type="number" label="Longitude" value={formData.longitude}
+                    onChange={set("longitude")} inputProps={{ step: "any" }} />
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField fullWidth multiline minRows={4} label="Penerangan" value={formData.description} onChange={set("description")} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Telefon" value={formData.phone} onChange={set("phone")} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Pengurus" value={formData.manager} onChange={set("manager")} />
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+        </Grid>
 
         {/* Right Column - Images */}
-        <div style={{ backgroundColor: "white", padding: "24px", borderRadius: "12px", border: "1px solid #E4EDEA" }}>
-          <h2 style={{ fontSize: "18px", fontWeight: 700, marginBottom: "20px", color: "#0A1F17" }}>
-            Gambar
-          </h2>
-          
-          {/* Upload Button */}
-          <div style={{ marginBottom: "20px" }}>
-            <input
-              type="file"
-              id="image-upload"
-              multiple
-              accept="image/*"
-              onChange={handleImageUpload}
-              style={{ display: "none" }}
-            />
-            <label
-              htmlFor="image-upload"
-              style={{
-                display: "block",
-                padding: "16px",
-                borderRadius: "8px",
-                border: "2px dashed #E4EDEA",
-                backgroundColor: "#F9FAFB",
-                textAlign: "center",
-                cursor: "pointer",
-                transition: "all 0.2s"
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#F3F4F6"}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = "#F9FAFB"}
-            >
-              <div style={{ fontSize: "32px", marginBottom: "8px" }}>📷</div>
-              <div style={{ fontSize: "14px", fontWeight: 600, color: "#0A1F17", marginBottom: "4px" }}>
-                Tambah Gambar
-              </div>
-              <div style={{ fontSize: "12px", color: "#666" }}>
-                Klik atau drag gambar ke sini (Multi-upload)
-              </div>
-            </label>
-          </div>
+        <Grid item xs={12} md={5}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" sx={{ mb: 2.5 }}>Gambar</Typography>
 
-          {/* Existing Images */}
-          {formData.image_urls.length > 0 && (
-            <div style={{ marginBottom: "20px" }}>
-              <h3 style={{ fontSize: "14px", fontWeight: 600, marginBottom: "12px", color: "#0A1F17" }}>
-                Gambar Sedia Ada ({formData.image_urls.length})
-              </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px" }}>
-                {formData.image_urls.map((url, index) => (
-                  <div key={index} style={{ position: "relative", borderRadius: "8px", overflow: "hidden", aspectRatio: "16/9" }}>
-                    <img
-                      src={url}
-                      alt={`Project image ${index + 1}`}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                    <button
-                      onClick={() => removeExistingImage(index)}
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        right: "8px",
-                        width: "28px",
-                        height: "28px",
-                        borderRadius: "50%",
-                        backgroundColor: "rgba(239, 68, 68, 0.9)",
-                        color: "white",
-                        border: "none",
-                        cursor: "pointer",
-                        fontSize: "16px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center"
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+              <input
+                type="file" id="image-upload" multiple accept="image/*"
+                style={{ display: "none" }} onChange={handleImageUpload}
+              />
+              <Box
+                component="label" htmlFor="image-upload"
+                sx={{
+                  display: "block", p: 3, mb: 2.5,
+                  border: "2px dashed", borderColor: "divider",
+                  borderRadius: 1, bgcolor: "background.default",
+                  textAlign: "center", cursor: "pointer",
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
+                <UploadIcon sx={{ fontSize: 32, color: "text.secondary", mb: 0.5 }} />
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>Tambah Gambar</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Klik untuk pilih gambar (multi-upload)
+                </Typography>
+              </Box>
 
-          {/* New Image Previews */}
-          {imagePreviews.length > 0 && (
-            <div>
-              <h3 style={{ fontSize: "14px", fontWeight: 600, marginBottom: "12px", color: "#0A1F17" }}>
-                Gambar Baru ({imagePreviews.length})
-              </h3>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px" }}>
-                {imagePreviews.map((preview, index) => (
-                  <div key={index} style={{ position: "relative", borderRadius: "8px", overflow: "hidden", aspectRatio: "16/9" }}>
-                    <img
-                      src={preview}
-                      alt={`New image ${index + 1}`}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                    <button
-                      onClick={() => removeNewImage(index)}
-                      style={{
-                        position: "absolute",
-                        top: "8px",
-                        right: "8px",
-                        width: "28px",
-                        height: "28px",
-                        borderRadius: "50%",
-                        backgroundColor: "rgba(239, 68, 68, 0.9)",
-                        color: "white",
-                        border: "none",
-                        cursor: "pointer",
-                        fontSize: "16px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center"
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+              {formData.image_urls.length > 0 && (
+                <Box sx={{ mb: 2.5 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+                    Gambar Sedia Ada ({formData.image_urls.length})
+                  </Typography>
+                  <Grid container spacing={1.5}>
+                    {formData.image_urls.map((url, index) => (
+                      <Grid item xs={6} key={index}>
+                        <ImageThumb src={url} onRemove={() => removeExistingImage(index)} />
+                      </Grid>
+                    ))}
+                  </Grid>
+                </Box>
+              )}
 
-          {formData.image_urls.length === 0 && imagePreviews.length === 0 && (
-            <div style={{ textAlign: "center", padding: "40px 20px", color: "#666" }}>
-              <div style={{ fontSize: "48px", marginBottom: "16px" }}>🖼️</div>
-              <div style={{ fontSize: "14px" }}>Tiada gambar</div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+              {imagePreviews.length > 0 && (
+                <Box>
+                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+                    Gambar Baru ({imagePreviews.length})
+                  </Typography>
+                  <Grid container spacing={1.5}>
+                    {imagePreviews.map((preview, index) => (
+                      <Grid item xs={6} key={index}>
+                        <ImageThumb src={preview} onRemove={() => removeNewImage(index)} />
+                      </Grid>
+                    ))}
+                  </Grid>
+                </Box>
+              )}
+
+              {formData.image_urls.length === 0 && imagePreviews.length === 0 && (
+                <Box sx={{ textAlign: "center", py: 5, color: "text.secondary" }}>
+                  <Typography variant="body2">Tiada gambar</Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Box>
   );
 }
 

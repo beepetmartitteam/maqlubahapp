@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
-const { Company, Staff, Plan, Report, Task, sequelize } = require('../models');
+const { Company, Staff, Plan, Report, sequelize } = require('../models');
+const { authenticateToken } = require('../middleware/auth');
 
 // Health check for company management (move to top to avoid conflicts)
 router.get('/health', async (req, res) => {
@@ -29,6 +30,9 @@ router.get('/health', async (req, res) => {
     });
   }
 });
+
+// Apply authentication middleware to all routes below (health stays public)
+router.use(authenticateToken);
 
 // Get all companies
 router.get('/', async (req, res) => {

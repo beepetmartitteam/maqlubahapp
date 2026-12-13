@@ -1,107 +1,81 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  MenuItem,
+  Skeleton,
+  TextField,
+  Typography,
+  useMediaQuery,
+  useTheme,
+} from "@mui/material";
+import { Add as AddIcon } from "@mui/icons-material";
 import { companyManagementAPI } from "../api/company-management";
-
-// Responsive hook for detecting mobile screens
-const useResponsive = () => {
-  const [isMobile, setIsMobile] = useState(false);
-  const [screenWidth, setScreenWidth] = useState(window.innerWidth);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const width = window.innerWidth;
-      setScreenWidth(width);
-      setIsMobile(width < 768);
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  return { isMobile, screenWidth };
-};
+import { PageHeader, ModuleTabs } from "../components/ui";
+import { COMPANY_TABS } from "../config/navigation";
 
 const INITIAL_STAFF = [
   {
-    id: 1,
-    name: "Tn Mohd Shukri",
-    position: "CEO",
-    department: "Management",
-    email: "mohd.shukri@insafora.com",
-    phone: "+60123456789",
-    companyId: 1,
-    companyName: "Insafora Ventures Sdn Bhd",
-    status: "active",
-    joinDate: "2020-01-15",
-    salary: 15000,
-    performance: 95,
-    skills: ["Leadership", "Strategic Planning", "Business Development"]
+    id: 1, name: "Tn Mohd Shukri", position: "CEO", department: "Management",
+    email: "mohd.shukri@insafora.com", phone: "+60123456789", companyId: 1,
+    companyName: "Insafora Ventures Sdn Bhd", status: "active", joinDate: "2020-01-15",
+    salary: 15000, performance: 95,
+    skills: ["Leadership", "Strategic Planning", "Business Development"],
   },
   {
-    id: 2,
-    name: "Tn Fadhil Yasin",
-    position: "Operations Manager",
-    department: "Operations",
-    email: "fadhil.yasin@insafora.com",
-    phone: "+60123456790",
-    companyId: 1,
-    companyName: "Insafora Ventures Sdn Bhd",
-    status: "active",
-    joinDate: "2020-03-20",
-    salary: 8000,
-    performance: 88,
-    skills: ["Operations", "Team Management", "Process Optimization"]
+    id: 2, name: "Tn Fadhil Yasin", position: "Operations Manager", department: "Operations",
+    email: "fadhil.yasin@insafora.com", phone: "+60123456790", companyId: 1,
+    companyName: "Insafora Ventures Sdn Bhd", status: "active", joinDate: "2020-03-20",
+    salary: 8000, performance: 88,
+    skills: ["Operations", "Team Management", "Process Optimization"],
   },
   {
-    id: 3,
-    name: "Tn Nik Hazani",
-    position: "CEO",
-    department: "Management",
-    email: "nik.hazani@manufacturing.com",
-    phone: "+60123456791",
-    companyId: 2,
-    companyName: "Manufacturing Syarikat",
-    status: "active",
-    joinDate: "2019-06-10",
-    salary: 12000,
-    performance: 92,
-    skills: ["Manufacturing", "Quality Control", "Supply Chain"]
+    id: 3, name: "Tn Nik Hazani", position: "CEO", department: "Management",
+    email: "nik.hazani@manufacturing.com", phone: "+60123456791", companyId: 2,
+    companyName: "Manufacturing Syarikat", status: "active", joinDate: "2019-06-10",
+    salary: 12000, performance: 92,
+    skills: ["Manufacturing", "Quality Control", "Supply Chain"],
   },
   {
-    id: 4,
-    name: "Tn Amin",
-    position: "Production Manager",
-    department: "Production",
-    email: "amin@manufacturing.com",
-    phone: "+60123456792",
-    companyId: 2,
-    companyName: "Manufacturing Syarikat",
-    status: "active",
-    joinDate: "2019-08-15",
-    salary: 7000,
-    performance: 85,
-    skills: ["Production Planning", "Quality Assurance", "Team Leadership"]
+    id: 4, name: "Tn Amin", position: "Production Manager", department: "Production",
+    email: "amin@manufacturing.com", phone: "+60123456792", companyId: 2,
+    companyName: "Manufacturing Syarikat", status: "active", joinDate: "2019-08-15",
+    salary: 7000, performance: 85,
+    skills: ["Production Planning", "Quality Assurance", "Team Leadership"],
   },
   {
-    id: 5,
-    name: "Tn Anuar",
-    position: "CEO",
-    department: "Management",
-    email: "anuar@fatehlivestock.com",
-    phone: "+60123456793",
-    companyId: 3,
-    companyName: "Fateh Livestock",
-    status: "active",
-    joinDate: "2021-02-01",
-    salary: 10000,
-    performance: 90,
-    skills: ["Livestock Management", "Agriculture", "Business Strategy"]
-  }
+    id: 5, name: "Tn Anuar", position: "CEO", department: "Management",
+    email: "anuar@fatehlivestock.com", phone: "+60123456793", companyId: 3,
+    companyName: "Fateh Livestock", status: "active", joinDate: "2021-02-01",
+    salary: 10000, performance: 90,
+    skills: ["Livestock Management", "Agriculture", "Business Strategy"],
+  },
 ];
 
+const DEPARTMENTS = ["Management", "Operations", "Production", "Sales", "HR", "Finance"];
+
+const emptyStaff = {
+  name: "", position: "", department: "", email: "", phone: "",
+  companyId: "", status: "active", joinDate: "", salary: 0, performance: 0, skills: [],
+};
+
+const statusChipColor = { active: "success", inactive: "error", pending: "warning" };
+
 function CompanyManagementStaffList() {
-  const { isMobile } = useResponsive();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const [staff, setStaff] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -110,22 +84,9 @@ function CompanyManagementStaffList() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterCompany, setFilterCompany] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("");
-  const [newStaff, setNewStaff] = useState({
-    name: "",
-    position: "",
-    department: "",
-    email: "",
-    phone: "",
-    companyId: "",
-    status: "active",
-    joinDate: "",
-    salary: 0,
-    performance: 0,
-    skills: []
-  });
+  const [newStaff, setNewStaff] = useState(emptyStaff);
   const navigate = useNavigate();
 
-  // Fetch staff and companies from API
   useEffect(() => {
     fetchStaff();
     fetchCompanies();
@@ -134,11 +95,8 @@ function CompanyManagementStaffList() {
   const fetchStaff = async () => {
     try {
       setLoading(true);
-      setError(null);
-      // For now, use initial data. In production, this would call the API
       setStaff(INITIAL_STAFF);
     } catch (err) {
-      console.error('Error fetching staff:', err);
       setError('Failed to connect to server');
       setStaff(INITIAL_STAFF);
     } finally {
@@ -148,17 +106,15 @@ function CompanyManagementStaffList() {
 
   const fetchCompanies = async () => {
     try {
-      const response = await companyManagementAPI.getCompanies('dummy-token');
+      const response = await companyManagementAPI.getCompanies(localStorage.getItem('token'));
       if (response.success) {
         setCompanies(response.data);
       }
     } catch (err) {
-      console.error('Error fetching companies:', err);
-      // Fallback to some default companies for dropdown
       setCompanies([
         { id: 1, name: "Insafora Ventures Sdn Bhd" },
         { id: 2, name: "Manufacturing Syarikat" },
-        { id: 3, name: "Fateh Livestock" }
+        { id: 3, name: "Fateh Livestock" },
       ]);
     }
   };
@@ -174,778 +130,266 @@ function CompanyManagementStaffList() {
           ...newStaff,
           salary: parseFloat(newStaff.salary) || 0,
           performance: parseInt(newStaff.performance) || 0,
-          companyId: parseInt(newStaff.companyId)
+          companyId: parseInt(newStaff.companyId),
         };
-        
-        // For now, just add to local state
         const newStaffWithId = {
           ...staffData,
           id: Date.now(),
-          companyName: companies.find(c => c.id === parseInt(staffData.companyId))?.name || "Unknown Company"
+          companyName: companies.find(c => c.id === parseInt(staffData.companyId))?.name || "Unknown Company",
         };
-        
         setStaff([...staff, newStaffWithId]);
-        setNewStaff({
-          name: "",
-          position: "",
-          department: "",
-          email: "",
-          phone: "",
-          companyId: "",
-          status: "active",
-          joinDate: "",
-          salary: 0,
-          performance: 0,
-          skills: []
-        });
+        setNewStaff(emptyStaff);
         setShowAddStaff(false);
       } catch (err) {
-        console.error('Error adding staff:', err);
         setError('Failed to add staff member');
       }
     }
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "active": return "#4caf50";
-      case "inactive": return "#f44336";
-      case "pending": return "#ff9800";
-      default: return "#9e9e9e";
-    }
-  };
+  const getPerformanceColor = (performance) =>
+    performance >= 90 ? "success.main" : performance >= 75 ? "warning.main" : "error.main";
 
-  const getPerformanceColor = (performance) => {
-    if (performance >= 90) return "#4caf50";
-    if (performance >= 75) return "#ff9800";
-    return "#f44336";
-  };
-
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('ms-MY', {
-      style: 'currency',
-      currency: 'MYR',
-      minimumFractionDigits: 0
+  const formatCurrency = (amount) =>
+    new Intl.NumberFormat('ms-MY', {
+      style: 'currency', currency: 'MYR', minimumFractionDigits: 0,
     }).format(amount);
-  };
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-MY', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
+  const formatDate = (dateString) =>
+    new Date(dateString).toLocaleDateString('en-MY', {
+      day: 'numeric', month: 'short', year: 'numeric',
     });
-  };
 
-  // Filter staff based on search and filters
   const filteredStaff = staff.filter(staffMember => {
     const matchesSearch = staffMember.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         staffMember.position.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         staffMember.email.toLowerCase().includes(searchTerm.toLowerCase());
+      staffMember.position.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      staffMember.email.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCompany = !filterCompany || staffMember.companyId === parseInt(filterCompany);
     const matchesDepartment = !filterDepartment || staffMember.department === filterDepartment;
-    
     return matchesSearch && matchesCompany && matchesDepartment;
   });
 
+  const avgPerformance = staff.length
+    ? Math.round(staff.reduce((acc, s) => acc + s.performance, 0) / staff.length)
+    : 0;
+
+  const set = (field) => (e) => setNewStaff({ ...newStaff, [field]: e.target.value });
+
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#f8f9fa", fontFamily: "'DM Sans', sans-serif" }}>
-      
-      {/* Header */}
-      <div style={{ 
-        backgroundColor: "white", 
-        padding: isMobile ? "16px" : "24px", 
-        borderBottom: "1px solid #e0e0e0",
-        boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-      }}>
-        <div style={{ 
-          display: "flex", 
-          justifyContent: "space-between", 
-          alignItems: "center",
-          maxWidth: "1200px",
-          margin: "0 auto"
-        }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? "24px" : "32px", fontWeight: 600, color: "#333" }}>
-              Staff Management
-            </h1>
-            <p style={{ margin: "8px 0 0 0", fontSize: "14px", color: "#666" }}>
-              Manage staff across all companies
-            </p>
-          </div>
-          <button
-            onClick={() => setShowAddStaff(true)}
-            style={{
-              backgroundColor: "#1976d2",
-              color: "white",
-              border: "none",
-              padding: "12px 24px",
-              borderRadius: "8px",
-              fontSize: "14px",
-              fontWeight: 500,
-              cursor: "pointer"
-            }}
-          >
-            + Add Staff
-          </button>
-        </div>
-      </div>
+    <Box>
+      <PageHeader
+        title="Pengurusan Staf"
+        subtitle="Urus staf di semua syarikat"
+        tabs={<ModuleTabs items={COMPANY_TABS} />}
+        actions={
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowAddStaff(true)}>
+            Tambah Staf
+          </Button>
+        }
+      />
 
-      {/* Main Content */}
-      <div style={{ 
-        height: isMobile ? "calc(100vh - 120px)" : "calc(100vh - 73px)",
-        overflowY: "auto", 
-        backgroundColor: "#f8f9fa" 
-      }}>
-        <div style={{ padding: isMobile ? "16px" : "24px" }}>
-          
-          {/* Error Message */}
-          {error && (
-            <div style={{
-              backgroundColor: "#fff3cd",
-              border: "1px solid #ffeaa7",
-              borderRadius: "8px",
-              padding: "16px",
-              marginBottom: "16px",
-              color: "#856404"
-            }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>{error}</span>
-                <button
-                  onClick={fetchStaff}
-                  style={{
-                    backgroundColor: "#856404",
-                    color: "white",
-                    border: "none",
-                    padding: "4px 8px",
-                    borderRadius: "4px",
-                    fontSize: "12px",
-                    cursor: "pointer"
-                  }}
-                >
-                  Retry
-                </button>
-              </div>
-            </div>
-          )}
+      <Box>
+        {error && (
+          <Alert severity="warning" sx={{ mb: 2 }}
+            action={<Button size="small" onClick={fetchStaff}>Retry</Button>}>
+            {error}
+          </Alert>
+        )}
 
-          {/* Filters and Search */}
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: isMobile ? "8px" : "12px",
-            padding: isMobile ? "16px" : "24px",
-            marginBottom: isMobile ? "16px" : "24px",
-            boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-          }}>
-            <div style={{ 
-              display: "grid", 
-              gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(250px, 1fr))", 
-              gap: "16px" 
-            }}>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Search Staff
-                </label>
-                <input
-                  type="text"
-                  value={searchTerm}
+        {/* Filters */}
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={4}>
+                <TextField fullWidth label="Search Staff" value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by name, position, or email..."
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-              
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Company
-                </label>
-                <select
-                  value={filterCompany}
-                  onChange={(e) => setFilterCompany(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                >
-                  <option value="">All Companies</option>
+                  placeholder="Search by name, position, or email..." />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField select fullWidth label="Company" value={filterCompany}
+                  onChange={(e) => setFilterCompany(e.target.value)}>
+                  <MenuItem value="">All Companies</MenuItem>
                   {companies.map(company => (
-                    <option key={company.id} value={company.id}>
-                      {company.name}
-                    </option>
+                    <MenuItem key={company.id} value={company.id}>{company.name}</MenuItem>
                   ))}
-                </select>
-              </div>
+                </TextField>
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField select fullWidth label="Department" value={filterDepartment}
+                  onChange={(e) => setFilterDepartment(e.target.value)}>
+                  <MenuItem value="">All Departments</MenuItem>
+                  {DEPARTMENTS.map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
+                </TextField>
+              </Grid>
+            </Grid>
+          </CardContent>
+        </Card>
 
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Department
-                </label>
-                <select
-                  value={filterDepartment}
-                  onChange={(e) => setFilterDepartment(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                >
-                  <option value="">All Departments</option>
-                  <option value="Management">Management</option>
-                  <option value="Operations">Operations</option>
-                  <option value="Production">Production</option>
-                  <option value="Sales">Sales</option>
-                  <option value="HR">HR</option>
-                  <option value="Finance">Finance</option>
-                </select>
-              </div>
-            </div>
-          </div>
+        {/* Stats */}
+        <Card sx={{ mb: 3 }}>
+          <CardContent>
+            <Typography variant="h6" sx={{ mb: 2 }}>Staff Overview</Typography>
+            <Grid container spacing={2}>
+              {[
+                { label: "Total Staff", value: staff.length, color: "primary.main" },
+                { label: "Active Staff", value: staff.filter(s => s.status === 'active').length, color: "success.main" },
+                { label: "Companies", value: companies.length, color: "warning.main" },
+                { label: "Avg Performance", value: `${avgPerformance}%`, color: "secondary.main" },
+              ].map(s => (
+                <Grid item xs={6} md={3} key={s.label}>
+                  <Box sx={{ textAlign: "center" }}>
+                    <Typography variant="h4" sx={{ fontWeight: 700, color: s.color }}>{s.value}</Typography>
+                    <Typography variant="body2" color="text.secondary">{s.label}</Typography>
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </CardContent>
+        </Card>
 
-          {/* Staff Stats */}
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: isMobile ? "8px" : "12px",
-            padding: isMobile ? "16px" : "24px",
-            marginBottom: isMobile ? "16px" : "24px",
-            boxShadow: "0 2px 4px rgba(0,0,0,0.1)"
-          }}>
-            <h2 style={{ 
-              margin: "0 0 16px 0", 
-              fontSize: isMobile ? "18px" : "20px", 
-              fontWeight: 600, 
-              color: "#333" 
-            }}>
-              Staff Overview
-            </h2>
-            <div style={{ 
-              display: "grid", 
-              gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", 
-              gap: "16px" 
-            }}>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "24px", fontWeight: 700, color: "#1976d2" }}>
-                  {staff.length}
-                </div>
-                <div style={{ fontSize: "14px", color: "#666" }}>Total Staff</div>
-              </div>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "24px", fontWeight: 700, color: "#4caf50" }}>
-                  {staff.filter(s => s.status === 'active').length}
-                </div>
-                <div style={{ fontSize: "14px", color: "#666" }}>Active Staff</div>
-              </div>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "24px", fontWeight: 700, color: "#ff9800" }}>
-                  {companies.length}
-                </div>
-                <div style={{ fontSize: "14px", color: "#666" }}>Companies</div>
-              </div>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: "24px", fontWeight: 700, color: "#9c27b0" }}>
-                  {Math.round(staff.reduce((acc, s) => acc + s.performance, 0) / staff.length) || 0}%
-                </div>
-                <div style={{ fontSize: "14px", color: "#666" }}>Avg Performance</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Staff Cards Grid */}
-          <div style={{ 
-            display: "grid", 
-            gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fill, minmax(380px, 1fr))", 
-            gap: isMobile ? "16px" : "24px" 
-          }}>
-            {loading ? (
-              // Loading skeleton
-              Array.from({ length: 3 }).map((_, index) => (
-                <div
-                  key={`skeleton-${index}`}
-                  style={{
-                    backgroundColor: "white",
-                    borderRadius: isMobile ? "8px" : "12px",
-                    padding: isMobile ? "16px" : "24px",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-                    border: "1px solid #e0e0e0"
-                  }}
-                >
-                  <div style={{ marginBottom: "16px" }}>
-                    <div style={{
-                      height: "20px",
-                      backgroundColor: "#e0e0e0",
-                      borderRadius: "4px",
-                      marginBottom: "8px"
-                    }}></div>
-                    <div style={{
-                      height: "14px",
-                      backgroundColor: "#e0e0e0",
-                      borderRadius: "4px",
-                      width: "60%"
-                    }}></div>
-                  </div>
-                  <div style={{ 
-                    display: "grid", 
-                    gridTemplateColumns: "repeat(2, 1fr)", 
-                    gap: "12px", 
-                    marginBottom: "16px" 
-                  }}>
+        {/* Staff Cards */}
+        <Grid container spacing={isMobile ? 2 : 3}>
+          {loading ? (
+            Array.from({ length: 3 }).map((_, index) => (
+              <Grid item xs={12} sm={6} lg={4} key={`skeleton-${index}`}>
+                <Card><CardContent>
+                  <Skeleton variant="text" width="60%" height={28} />
+                  <Skeleton variant="text" width="40%" />
+                  <Grid container spacing={1} sx={{ my: 2 }}>
                     {[1, 2, 3, 4].map(i => (
-                      <div key={i}>
-                        <div style={{
-                          height: "12px",
-                          backgroundColor: "#e0e0e0",
-                          borderRadius: "4px",
-                          marginBottom: "4px"
-                        }}></div>
-                        <div style={{
-                          height: "20px",
-                          backgroundColor: "#e0e0e0",
-                          borderRadius: "4px"
-                        }}></div>
-                      </div>
+                      <Grid item xs={6} key={i}>
+                        <Skeleton variant="text" width="50%" />
+                        <Skeleton variant="text" width="80%" />
+                      </Grid>
                     ))}
-                  </div>
-                </div>
-              ))
-            ) : (
-              filteredStaff.map(staffMember => (
-                <div
-                  key={staffMember.id}
-                  onClick={() => handleStaffClick(staffMember)}
-                  style={{
-                    backgroundColor: "white",
-                    borderRadius: isMobile ? "8px" : "12px",
-                    padding: isMobile ? "16px" : "24px",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-                    cursor: "pointer",
-                    transition: "all 0.3s ease",
-                    border: "1px solid #e0e0e0",
-                    position: "relative",
-                    overflow: "hidden"
-                  }}
-                >
-                  {/* Staff Header */}
-                  <div style={{ marginBottom: "16px" }}>
-                    <h3 style={{ 
-                      margin: "0 0 8px 0", 
-                      fontSize: "18px", 
-                      fontWeight: 600, 
-                      color: "#333",
-                      wordBreak: "break-word"
-                    }}>
-                      {staffMember.name}
-                    </h3>
-                    <p style={{ 
-                      margin: 0, 
-                      fontSize: "14px", 
-                      color: "#666",
-                      wordBreak: "break-word"
-                    }}>
-                      {staffMember.position} • {staffMember.companyName}
-                    </p>
-                  </div>
+                  </Grid>
+                  <Skeleton variant="rectangular" height={48} sx={{ borderRadius: 1 }} />
+                </CardContent></Card>
+              </Grid>
+            ))
+          ) : (
+            filteredStaff.map(staffMember => (
+              <Grid item xs={12} sm={6} lg={4} key={staffMember.id}>
+                <Card sx={{ height: "100%", cursor: "pointer", transition: "box-shadow 0.2s", "&:hover": { boxShadow: 6 } }}
+                  onClick={() => handleStaffClick(staffMember)}>
+                  <CardActionArea sx={{ height: "100%" }}>
+                    <CardContent>
+                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography variant="h6" sx={{ fontWeight: 600 }} noWrap>{staffMember.name}</Typography>
+                          <Typography variant="body2" color="text.secondary" noWrap>
+                            {staffMember.position} • {staffMember.companyName}
+                          </Typography>
+                        </Box>
+                        <Chip label={staffMember.status} size="small"
+                          color={statusChipColor[staffMember.status] || "default"} sx={{ ml: 1 }} />
+                      </Box>
 
-                  {/* Staff Stats */}
-                  <div style={{ 
-                    display: "grid", 
-                    gridTemplateColumns: "repeat(2, 1fr)", 
-                    gap: "12px", 
-                    marginBottom: "16px" 
-                  }}>
-                    <div>
-                      <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Department</div>
-                      <div style={{ fontSize: "14px", fontWeight: 500, color: "#333" }}>
-                        {staffMember.department}
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Salary</div>
-                      <div style={{ fontSize: "14px", fontWeight: 600, color: "#1976d2" }}>
-                        {formatCurrency(staffMember.salary)}
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Performance</div>
-                      <div style={{ 
-                        fontSize: "14px", 
-                        fontWeight: 600, 
-                        color: getPerformanceColor(staffMember.performance) 
-                      }}>
-                        {staffMember.performance}%
-                      </div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Status</div>
-                      <span style={{
-                        backgroundColor: getStatusColor(staffMember.status),
-                        color: "white",
-                        padding: "4px 8px",
-                        borderRadius: "4px",
-                        fontSize: "12px",
-                        fontWeight: 500
-                      }}>
-                        {staffMember.status}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Contact Info */}
-                  <div style={{ 
-                    padding: "12px", 
-                    backgroundColor: "#f8f9fa", 
-                    borderRadius: "8px",
-                    marginBottom: "16px"
-                  }}>
-                    <div style={{ fontSize: "12px", color: "#666", marginBottom: "4px" }}>Contact</div>
-                    <div style={{ fontSize: "12px", color: "#333", marginBottom: "2px" }}>
-                      📧 {staffMember.email}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#333" }}>
-                      📱 {staffMember.phone}
-                    </div>
-                  </div>
-
-                  {/* Skills */}
-                  {staffMember.skills && staffMember.skills.length > 0 && (
-                    <div style={{ marginBottom: "16px" }}>
-                      <div style={{ fontSize: "12px", color: "#666", marginBottom: "8px" }}>Skills</div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                        {staffMember.skills.map((skill, index) => (
-                          <span
-                            key={index}
-                            style={{
-                              backgroundColor: "#e3f2fd",
-                              color: "#1976d2",
-                              padding: "4px 8px",
-                              borderRadius: "12px",
-                              fontSize: "11px",
-                              fontWeight: 500
-                            }}
-                          >
-                            {skill}
-                          </span>
+                      <Grid container spacing={1.5} sx={{ mb: 2 }}>
+                        {[
+                          { label: "Department", value: staffMember.department },
+                          { label: "Salary", value: formatCurrency(staffMember.salary), color: "primary.main" },
+                          { label: "Performance", value: `${staffMember.performance}%`, color: getPerformanceColor(staffMember.performance) },
+                        ].map(s => (
+                          <Grid item xs={4} key={s.label}>
+                            <Typography variant="caption" color="text.secondary" display="block">{s.label}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600, color: s.color || "text.primary" }}>{s.value}</Typography>
+                          </Grid>
                         ))}
-                      </div>
-                    </div>
-                  )}
+                      </Grid>
 
-                  {/* Join Date */}
-                  <div style={{ fontSize: "12px", color: "#999" }}>
-                    Joined: {formatDate(staffMember.joinDate)}
-                  </div>
+                      <Box sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 1, mb: 1.5 }}>
+                        <Typography variant="caption" color="text.secondary" display="block">Contact</Typography>
+                        <Typography variant="caption" display="block">📧 {staffMember.email}</Typography>
+                        <Typography variant="caption" display="block">📱 {staffMember.phone}</Typography>
+                      </Box>
 
-                  {/* Hover Overlay */}
-                  <div style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    backgroundColor: "rgba(25, 118, 210, 0.1)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    opacity: 0,
-                    transition: "opacity 0.3s ease"
-                  }}>
-                    <div style={{
-                      backgroundColor: "#1976d2",
-                      color: "white",
-                      padding: "12px 24px",
-                      borderRadius: "8px",
-                      fontSize: "16px",
-                      fontWeight: 600
-                    }}>
-                      View Company
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+                      {staffMember.skills?.length > 0 && (
+                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mb: 1 }}>
+                          {staffMember.skills.map((skill, index) => (
+                            <Chip key={index} label={skill} size="small" variant="outlined" />
+                          ))}
+                        </Box>
+                      )}
 
-          {/* Empty State */}
-          {filteredStaff.length === 0 && !loading && (
-            <div style={{
-              textAlign: "center",
-              padding: "48px 24px",
-              backgroundColor: "white",
-              borderRadius: "12px",
-              boxShadow: "0 2px 8px rgba(0,0,0,0.1)"
-            }}>
-              <div style={{ fontSize: "48px", marginBottom: "16px" }}>👥</div>
-              <h3 style={{ margin: "0 0 8px 0", fontSize: "20px", fontWeight: 600, color: "#333" }}>
-                No Staff Found
-              </h3>
-              <p style={{ margin: 0, fontSize: "14px", color: "#666", marginBottom: "24px" }}>
-                {searchTerm || filterCompany || filterDepartment 
-                  ? "Try adjusting your filters or search terms"
-                  : "Start by adding your first staff member"}
-              </p>
-              <button
-                onClick={() => setShowAddStaff(true)}
-                style={{
-                  backgroundColor: "#1976d2",
-                  color: "white",
-                  border: "none",
-                  padding: "12px 24px",
-                  borderRadius: "8px",
-                  fontSize: "14px",
-                  fontWeight: 500,
-                  cursor: "pointer"
-                }}
-              >
-                Add Staff Member
-              </button>
-            </div>
+                      <Typography variant="caption" color="text.secondary">
+                        Joined: {formatDate(staffMember.joinDate)}
+                      </Typography>
+                    </CardContent>
+                  </CardActionArea>
+                </Card>
+              </Grid>
+            ))
           )}
-        </div>
-      </div>
+        </Grid>
+
+        {/* Empty State */}
+        {filteredStaff.length === 0 && !loading && (
+          <Card sx={{ textAlign: "center", py: 6 }}>
+            <Avatar sx={{ width: 64, height: 64, mx: "auto", mb: 2, bgcolor: "primary.light", fontSize: 32 }}>
+              👥
+            </Avatar>
+            <Typography variant="h6" sx={{ mb: 0.5 }}>No Staff Found</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+              {searchTerm || filterCompany || filterDepartment
+                ? "Try adjusting your filters or search terms"
+                : "Start by adding your first staff member"}
+            </Typography>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowAddStaff(true)}>
+              Add Staff Member
+            </Button>
+          </Card>
+        )}
+      </Box>
 
       {/* Add Staff Dialog */}
-      {showAddStaff && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "rgba(0,0,0,0.5)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000
-        }}>
-          <div style={{
-            backgroundColor: "white",
-            borderRadius: "12px",
-            padding: "24px",
-            width: "90%",
-            maxWidth: "600px",
-            maxHeight: "80vh",
-            overflowY: "auto"
-          }}>
-            <h3 style={{ margin: "0 0 24px 0", fontSize: "20px", fontWeight: 600, color: "#333" }}>
-              Add New Staff Member
-            </h3>
-            
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Name *
-                </label>
-                <input
-                  type="text"
-                  value={newStaff.name}
-                  onChange={(e) => setNewStaff({...newStaff, name: e.target.value})}
-                  placeholder="Enter staff name"
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Position *
-                </label>
-                <input
-                  type="text"
-                  value={newStaff.position}
-                  onChange={(e) => setNewStaff({...newStaff, position: e.target.value})}
-                  placeholder="Enter position"
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Department
-                </label>
-                <select
-                  value={newStaff.department}
-                  onChange={(e) => setNewStaff({...newStaff, department: e.target.value})}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                >
-                  <option value="">Select Department</option>
-                  <option value="Management">Management</option>
-                  <option value="Operations">Operations</option>
-                  <option value="Production">Production</option>
-                  <option value="Sales">Sales</option>
-                  <option value="HR">HR</option>
-                  <option value="Finance">Finance</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Company *
-                </label>
-                <select
-                  value={newStaff.companyId}
-                  onChange={(e) => setNewStaff({...newStaff, companyId: e.target.value})}
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                >
-                  <option value="">Select Company</option>
-                  {companies.map(company => (
-                    <option key={company.id} value={company.id}>
-                      {company.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Email
-                </label>
-                <input
-                  type="email"
-                  value={newStaff.email}
-                  onChange={(e) => setNewStaff({...newStaff, email: e.target.value})}
-                  placeholder="Enter email"
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={newStaff.phone}
-                  onChange={(e) => setNewStaff({...newStaff, phone: e.target.value})}
-                  placeholder="Enter phone number"
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "16px" }}>
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Salary (RM)
-                </label>
-                <input
-                  type="number"
-                  value={newStaff.salary}
-                  onChange={(e) => setNewStaff({...newStaff, salary: e.target.value})}
-                  placeholder="0"
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: "block", fontSize: "14px", fontWeight: 500, color: "#333", marginBottom: "8px" }}>
-                  Performance (%)
-                </label>
-                <input
-                  type="number"
-                  value={newStaff.performance}
-                  onChange={(e) => setNewStaff({...newStaff, performance: e.target.value})}
-                  placeholder="0-100"
-                  min="0"
-                  max="100"
-                  style={{
-                    width: "100%",
-                    padding: "12px",
-                    border: "1px solid #ddd",
-                    borderRadius: "6px",
-                    fontSize: "14px"
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
-              <button
-                onClick={() => setShowAddStaff(false)}
-                style={{
-                  backgroundColor: "transparent",
-                  color: "#666",
-                  border: "1px solid #ddd",
-                  padding: "12px 24px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: "pointer"
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddStaff}
-                style={{
-                  backgroundColor: "#1976d2",
-                  color: "white",
-                  border: "none",
-                  padding: "12px 24px",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  cursor: "pointer"
-                }}
-              >
-                Add Staff
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <Dialog open={showAddStaff} onClose={() => setShowAddStaff(false)} maxWidth="sm" fullWidth scroll="paper">
+        <DialogTitle>Add New Staff Member</DialogTitle>
+        <DialogContent>
+          <Grid container spacing={2} sx={{ mt: 0.5 }}>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth required label="Name" value={newStaff.name} onChange={set("name")} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Position" value={newStaff.position} onChange={set("position")} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField select fullWidth label="Department" value={newStaff.department} onChange={set("department")}>
+                <MenuItem value="">Select Department</MenuItem>
+                {DEPARTMENTS.map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField select fullWidth required label="Company" value={newStaff.companyId} onChange={set("companyId")}>
+                <MenuItem value="">Select Company</MenuItem>
+                {companies.map(company => (
+                  <MenuItem key={company.id} value={company.id}>{company.name}</MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth type="email" label="Email" value={newStaff.email} onChange={set("email")} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth type="tel" label="Phone" value={newStaff.phone} onChange={set("phone")} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth type="number" label="Salary (RM)" value={newStaff.salary} onChange={set("salary")} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth type="number" label="Performance (%)" value={newStaff.performance}
+                onChange={set("performance")} inputProps={{ min: 0, max: 100 }} />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setShowAddStaff(false)}>Cancel</Button>
+          <Button variant="contained" onClick={handleAddStaff}
+            disabled={!newStaff.name.trim() || !newStaff.companyId}>
+            Add Staff
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
 }
 

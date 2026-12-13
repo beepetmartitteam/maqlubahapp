@@ -1,7 +1,42 @@
-import { useState, useMemo, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL}/jualan`;
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Grid,
+  IconButton,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
+import {
+  Add as AddIcon,
+  CheckCircleOutline as PaidIcon,
+  PaymentsOutlined as TotalIcon,
+  ReceiptLong as RecordIcon,
+  Visibility as ViewIcon,
+  WhatsApp as WhatsAppIcon,
+} from "@mui/icons-material";
+import { apiFetch, getStoredUser } from "../utils/api";
+import { EmptyState, ModuleTabs, PageHeader, StatCard } from "../components/ui";
+import { JUALAN_TABS } from "../config/navigation";
 
 const MONTHS = [
   { value: 1, label: "Januari" },
@@ -15,585 +50,476 @@ const MONTHS = [
   { value: 9, label: "September" },
   { value: 10, label: "Oktober" },
   { value: 11, label: "November" },
-  { value: 12, label: "Disember" }
+  { value: 12, label: "Disember" },
 ];
 
 const WEEKS = [
   { value: 1, label: "Minggu 1" },
   { value: 2, label: "Minggu 2" },
   { value: 3, label: "Minggu 3" },
-  { value: 4, label: "Minggu 4" }
-];
-
-// Mock data - dalam real app ini akan diambil dari database
-const MOCK_RECORDS = [
-  {
-    id: 1,
-    month: 5,
-    week: 1,
-    year: 2026,
-    totalAmount: 1250,
-    totalMembers: 45,
-    paidMembers: 12,
-    date: "2026-05-01",
-    status: "active"
-  },
-  {
-    id: 2,
-    month: 5,
-    week: 2,
-    year: 2026,
-    totalAmount: 2100,
-    totalMembers: 45,
-    paidMembers: 18,
-    date: "2026-05-08",
-    status: "active"
-  },
-  {
-    id: 3,
-    month: 5,
-    week: 3,
-    year: 2026,
-    totalAmount: 1850,
-    totalMembers: 45,
-    paidMembers: 15,
-    date: "2026-05-15",
-    status: "active"
-  },
-  {
-    id: 4,
-    month: 4,
-    week: 4,
-    year: 2026,
-    totalAmount: 3200,
-    totalMembers: 45,
-    paidMembers: 22,
-    date: "2026-04-22",
-    status: "completed"
-  },
-  {
-    id: 5,
-    month: 4,
-    week: 3,
-    year: 2026,
-    totalAmount: 2800,
-    totalMembers: 45,
-    paidMembers: 19,
-    date: "2026-04-15",
-    status: "completed"
-  },
-  {
-    id: 6,
-    month: 3,
-    week: 2,
-    year: 2026,
-    totalAmount: 1500,
-    totalMembers: 45,
-    paidMembers: 10,
-    date: "2026-03-08",
-    status: "completed"
-  }
+  { value: 4, label: "Minggu 4" },
 ];
 
 function JualanSabunList() {
   const navigate = useNavigate();
-  const [selectedMonth, setSelectedMonth] = useState(5);
-  const [selectedWeek, setSelectedWeek] = useState(0); // 0 = semua minggu
+  const currentUser = getStoredUser();
+
+  const [selectedMonth, setSelectedMonth] = useState(0);
+  const [selectedWeek, setSelectedWeek] = useState(0);
+  const [selectedGroupFilter, setSelectedGroupFilter] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
+
+  const [isAdmin, setIsAdmin] = useState(currentUser?.role === "admin");
+  const [groups, setGroups] = useState([]);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [detailRecord, setDetailRecord] = useState(null);
 
-  // Fetch records from API
   useEffect(() => {
-    const fetchRecords = async () => {
+    let active = true;
+    const load = async () => {
       try {
-        setLoading(true);
-        const response = await fetch(`${API_BASE_URL}/records`);
-        const result = await response.json();
-        const recordsData = result.data || result; // Handle both response formats
-        setRecords(recordsData);
-      } catch (error) {
-        console.error('Failed to fetch records:', error);
-        // Fallback to mock data if API fails
-        setRecords(MOCK_RECORDS);
+        const [kumpulanRes, recordsRes] = await Promise.all([
+          apiFetch("/jualan/kumpulan"),
+          apiFetch("/jualan/records"),
+        ]);
+        if (!active) return;
+        setIsAdmin(Boolean(kumpulanRes?.isAdmin));
+        setGroups(kumpulanRes?.data || []);
+        setRecords(recordsRes?.data || []);
+        setError("");
+      } catch (err) {
+        if (active) setError(err.message || "Gagal memuatkan senarai rekod");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-
-    fetchRecords();
+    load();
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const normalizedRecords = useMemo(() => {
+    return records.map((rec) => {
+      const details = Array.isArray(rec.details) ? rec.details : [];
+      if (isAdmin && selectedGroupFilter !== "ALL") {
+        const scoped = details.filter((d) => d.folderId === selectedGroupFilter);
+        return {
+          ...rec,
+          details: scoped,
+          totalAmount: scoped.reduce((s, d) => s + Number(d.amount || 0), 0),
+          totalMembers: scoped.length,
+          paidMembers: scoped.filter((d) => Number(d.amount || 0) > 0).length,
+        };
+      }
+      return {
+        ...rec,
+        totalAmount: Number(rec.totalAmount || 0),
+        totalMembers: Number(rec.totalMembers || 0),
+        paidMembers: Number(rec.paidMembers || 0),
+      };
+    });
+  }, [records, isAdmin, selectedGroupFilter]);
+
   const filteredRecords = useMemo(() => {
-    let filtered = records;
+    let filtered = normalizedRecords;
 
-    // Filter by month
     if (selectedMonth !== 0) {
-      filtered = filtered.filter(record => record.month === selectedMonth);
+      filtered = filtered.filter((r) => Number(r.month) === selectedMonth);
     }
 
-    // Filter by week
     if (selectedWeek !== 0) {
-      filtered = filtered.filter(record => record.week === selectedWeek);
+      filtered = filtered.filter((r) => Number(r.week) === selectedWeek);
     }
 
-    // Filter by search
-    if (searchTerm) {
-      filtered = filtered.filter(record => 
-        record.totalAmount.toString().includes(searchTerm) ||
-        record.paidMembers.toString().includes(searchTerm) ||
-        record.status.includes(searchTerm.toLowerCase())
+    if (isAdmin && selectedGroupFilter !== "ALL") {
+      filtered = filtered.filter((r) => r.totalMembers > 0);
+    }
+
+    if (searchTerm.trim()) {
+      const q = searchTerm.trim().toLowerCase();
+      filtered = filtered.filter(
+        (r) =>
+          String(r.totalAmount).includes(q) ||
+          String(r.paidMembers).includes(q) ||
+          (r.status || "").toLowerCase().includes(q) ||
+          (r.details || []).some(
+            (d) =>
+              (d.memberName || "").toLowerCase().includes(q) ||
+              (d.folderLabel || "").toLowerCase().includes(q)
+          )
       );
     }
 
-    return filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [selectedMonth, selectedWeek, searchTerm]);
+    return [...filtered].sort(
+      (a, b) =>
+        new Date(b.recordDate || b.created_at || 0) -
+        new Date(a.recordDate || a.created_at || 0)
+    );
+  }, [normalizedRecords, selectedMonth, selectedWeek, isAdmin, selectedGroupFilter, searchTerm]);
 
   const totalRecords = filteredRecords.length;
-  const grandTotal = useMemo(() => 
-    filteredRecords.reduce((sum, record) => sum + record.totalAmount, 0), 
+  const grandTotal = useMemo(
+    () => filteredRecords.reduce((sum, r) => sum + Number(r.totalAmount || 0), 0),
     [filteredRecords]
   );
-  const totalPaid = useMemo(() => 
-    filteredRecords.reduce((sum, record) => sum + record.paidMembers, 0), 
+  const totalPaid = useMemo(
+    () => filteredRecords.reduce((sum, r) => sum + Number(r.paidMembers || 0), 0),
     [filteredRecords]
   );
 
   const getStatusColor = (status) => {
-    switch(status) {
-      case "active": return "#0F6E56";
-      case "completed": return "#185FA5";
-      default: return "#666";
-    }
+    if (status === "active") return "success";
+    if (status === "completed") return "info";
+    return "default";
   };
 
   const getStatusText = (status) => {
-    switch(status) {
-      case "active": return "Aktif";
-      case "completed": return "Selesai";
-      default: return status;
-    }
+    if (status === "active") return "Aktif";
+    if (status === "completed") return "Selesai";
+    return status || "Aktif";
   };
 
   const formatDate = (dateString) => {
+    if (!dateString) return "-";
     const date = new Date(dateString);
-    return date.toLocaleDateString('id-ID', { 
-      day: 'numeric', 
-      month: 'long', 
-      year: 'numeric' 
+    return date.toLocaleDateString("ms-MY", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
     });
   };
 
   const exportToWhatsApp = () => {
-    const monthName = selectedMonth === 0 ? "Semua Bulan" : MONTHS.find(m => m.value === selectedMonth)?.label;
-    const weekName = selectedWeek === 0 ? "Semua Minggu" : WEEKS.find(w => w.value === selectedWeek)?.label;
-    
-    let text = `📊 *REKAP JUALAN SABUN*\n\n`;
-    text += `📅 Periode: ${monthName} ${selectedWeek === 0 ? "" : weekName}\n`;
+    const monthName =
+      selectedMonth === 0
+        ? "Semua Bulan"
+        : MONTHS.find((m) => m.value === selectedMonth)?.label;
+    const weekName =
+      selectedWeek === 0
+        ? "Semua Minggu"
+        : WEEKS.find((w) => w.value === selectedWeek)?.label;
+
+    let text = `📊 *REKOD JUALAN SABUN*\n\n`;
+    text += `📅 Tempoh: ${monthName} ${selectedWeek === 0 ? "" : weekName}\n`;
     text += `📈 Jumlah Rekod: ${totalRecords}\n`;
-    text += `💰 Jumlah Total: RM ${grandTotal.toLocaleString()}\n`;
+    text += `💰 Jumlah Kutipan: RM ${grandTotal.toLocaleString()}\n`;
     text += `👥 Jumlah Bayar: ${totalPaid} orang\n\n`;
-    
-    text += `*Detail Rekod:*\n`;
+
+    text += `*Senarai Rekod:*\n`;
     filteredRecords.forEach((record, index) => {
-      text += `${index + 1}. ${formatDate(record.date)}\n`;
-      text += `   Minggu ${record.week} • RM ${record.totalAmount.toLocaleString()}\n`;
-      text += `   ${record.paidMembers}/${record.totalMembers} bayar • ${getStatusText(record.status)}\n\n`;
+      const mLabel = MONTHS.find((m) => m.value === Number(record.month))?.label || record.month;
+      text += `${index + 1}. Minggu ${record.week}, ${mLabel} ${record.year}\n`;
+      text += `   RM ${Number(record.totalAmount || 0).toLocaleString()} • ${record.paidMembers}/${record.totalMembers} bayar\n\n`;
     });
-    
+
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 
+  const detailGrouped = useMemo(() => {
+    if (!detailRecord) return [];
+    const map = new Map();
+    (detailRecord.details || []).forEach((d) => {
+      const key = d.folderId || "OTHER";
+      if (!map.has(key)) {
+        map.set(key, {
+          folderId: key,
+          folderLabel: d.folderLabel || key,
+          items: [],
+          total: 0,
+        });
+      }
+      const entry = map.get(key);
+      entry.items.push(d);
+      entry.total += Number(d.amount || 0);
+    });
+    return Array.from(map.values());
+  }, [detailRecord]);
+
   return (
-    <div style={{
-      minHeight: "100vh",
-      backgroundColor: "#F7FAF9",
-      padding: "16px",
-      fontFamily: "'DM Sans', sans-serif"
-    }}>
-      <div style={{ maxWidth: "1000px", margin: "0 auto" }}>
+    <Box>
+      <PageHeader
+        title="Senarai Rekod Jualan"
+        subtitle={
+          isAdmin
+            ? "Sejarah rekod jualan sabun merangkumi semua kumpulan"
+            : "Sejarah rekod jualan sabun untuk kumpulan anda"
+        }
+        badge={isAdmin ? "Admin" : "Ketua Kumpulan"}
+        actions={
+          <Stack direction="row" spacing={1}>
+            <Button
+              variant="outlined"
+              color="success"
+              size="small"
+              onClick={exportToWhatsApp}
+              startIcon={<WhatsAppIcon />}
+              disabled={filteredRecords.length === 0}
+            >
+              Export WhatsApp
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={() => navigate("/jualan-sabun")}
+              startIcon={<AddIcon />}
+            >
+              Input Jualan
+            </Button>
+          </Stack>
+        }
+      />
 
-        {/* Header */}
-        <div style={{ 
-          display: "flex", 
-          justifyContent: "space-between", 
-          alignItems: "center", 
-          marginBottom: "24px",
-          flexWrap: "wrap",
-          gap: "16px"
-        }}>
-          <div>
-            <h1 style={{
-              color: "#0F6E56",
-              margin: "0 0 8px 0",
-              fontSize: "24px",
-              fontWeight: 600
-            }}>
-              📊 Rekod Jualan Sabun
-            </h1>
-            <p style={{
-              color: "#666",
-              margin: 0,
-              fontSize: "14px"
-            }}>
-              Sejarah rekod kemasukan jualan sabun
-            </p>
-          </div>
+      <ModuleTabs items={JUALAN_TABS} />
 
-          <button
-            onClick={() => navigate('/jualan-sabun')}
-            style={{
-              backgroundColor: "#0F6E56",
-              color: "white",
-              border: "none",
-              padding: "10px 20px",
-              borderRadius: "8px",
-              fontSize: "14px",
-              cursor: "pointer",
-              fontWeight: 500
-            }}
-          >
-            🧼 Input Jualan
-          </button>
-        </div>
-
-        {/* Filters */}
-        <div style={{
-          backgroundColor: "white",
-          borderRadius: "12px",
-          padding: "20px",
-          border: "1px solid #E8F0ED",
-          marginBottom: "24px",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
-        }}>
-          <div style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-            gap: "16px"
-          }}>
-            <div>
-              <label style={{
-                display: "block",
-                fontSize: "12px",
-                color: "#666",
-                marginBottom: "6px",
-                fontWeight: 500
-              }}>
-                📅 Bulan
-              </label>
-              <select
+      {/* Filters */}
+      <Card sx={{ mb: 3, mt: 2 }}>
+        <CardContent sx={{ p: 2, "&:last-child": { pb: 2 } }}>
+          <Grid container spacing={2}>
+            <Grid item xs={6} sm={isAdmin ? 2.5 : 4}>
+              <TextField
+                select
+                label="Bulan"
                 value={selectedMonth}
-                onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #E8F0ED",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white",
-                  cursor: "pointer"
-                }}
+                onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
               >
-                <option value={0}>Semua Bulan</option>
-                {MONTHS.map(month => (
-                  <option key={month.value} value={month.value}>
-                    {month.label}
-                  </option>
+                <MenuItem value={0}>Semua Bulan</MenuItem>
+                {MONTHS.map((m) => (
+                  <MenuItem key={m.value} value={m.value}>
+                    {m.label}
+                  </MenuItem>
                 ))}
-              </select>
-            </div>
-
-            <div>
-              <label style={{
-                display: "block",
-                fontSize: "12px",
-                color: "#666",
-                marginBottom: "6px",
-                fontWeight: 500
-              }}>
-                📆 Minggu
-              </label>
-              <select
+              </TextField>
+            </Grid>
+            <Grid item xs={6} sm={isAdmin ? 2.5 : 4}>
+              <TextField
+                select
+                label="Minggu"
                 value={selectedWeek}
-                onChange={(e) => setSelectedWeek(parseInt(e.target.value))}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #E8F0ED",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white",
-                  cursor: "pointer"
-                }}
+                onChange={(e) => setSelectedWeek(parseInt(e.target.value, 10))}
               >
-                <option value={0}>Semua Minggu</option>
-                {WEEKS.map(week => (
-                  <option key={week.value} value={week.value}>
-                    {week.label}
-                  </option>
+                <MenuItem value={0}>Semua Minggu</MenuItem>
+                {WEEKS.map((w) => (
+                  <MenuItem key={w.value} value={w.value}>
+                    {w.label}
+                  </MenuItem>
                 ))}
-              </select>
-            </div>
-
-            <div>
-              <label style={{
-                display: "block",
-                fontSize: "12px",
-                color: "#666",
-                marginBottom: "6px",
-                fontWeight: 500
-              }}>
-                🔍 Cari
-              </label>
-              <input
-                type="text"
+              </TextField>
+            </Grid>
+            {isAdmin && (
+              <Grid item xs={12} sm={3.5}>
+                <TextField
+                  select
+                  label="Filter Kumpulan"
+                  value={selectedGroupFilter}
+                  onChange={(e) => setSelectedGroupFilter(e.target.value)}
+                >
+                  <MenuItem value="ALL">Semua Kumpulan ({groups.length})</MenuItem>
+                  {groups.map((g) => (
+                    <MenuItem key={g.id} value={g.id}>
+                      {g.label} — {g.leaderName || "Tiada Ketua"}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            )}
+            <Grid item xs={12} sm={isAdmin ? 3.5 : 4}>
+              <TextField
+                label="Cari"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Cari jumlah, status..."
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "1px solid #E8F0ED",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  backgroundColor: "white"
-                }}
+                placeholder="Cari nama anggota, jumlah..."
               />
-            </div>
-          </div>
-        </div>
+            </Grid>
+          </Grid>
+        </CardContent>
+      </Card>
 
-        {/* Summary Cards */}
-        <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-          gap: "16px",
-          marginBottom: "24px"
-        }}>
-          <div style={{
-            backgroundColor: "white",
-            padding: "16px",
-            borderRadius: "12px",
-            border: "1px solid #E8F0ED",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
-          }}>
-            <div style={{ fontSize: "12px", color: "#666", marginBottom: "8px" }}>Jumlah Rekod</div>
-            <div style={{ fontSize: "24px", color: "#0F6E56", fontWeight: 600 }}>
-              {totalRecords}
-            </div>
-          </div>
+      {/* Summary Cards */}
+      <Grid container spacing={2} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={4}>
+          <StatCard
+            label="Jumlah Rekod"
+            value={totalRecords}
+            icon={<RecordIcon fontSize="small" />}
+          />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <StatCard
+            label="Jumlah Kutipan (RM)"
+            value={`RM ${grandTotal.toLocaleString()}`}
+            icon={<TotalIcon fontSize="small" />}
+            color="#0F6E4F"
+            softBg="#E6F4EE"
+          />
+        </Grid>
+        <Grid item xs={6} sm={4}>
+          <StatCard
+            label="Jumlah Bayar"
+            value={`${totalPaid} orang`}
+            icon={<PaidIcon fontSize="small" />}
+            color="#1A6DB5"
+            softBg="#E8F1FA"
+          />
+        </Grid>
+      </Grid>
 
-          <div style={{
-            backgroundColor: "white",
-            padding: "16px",
-            borderRadius: "12px",
-            border: "1px solid #E8F0ED",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
-          }}>
-            <div style={{ fontSize: "12px", color: "#666", marginBottom: "8px" }}>Jumlah Total (RM)</div>
-            <div style={{ fontSize: "24px", color: "#0F6E56", fontWeight: 600 }}>
-              {grandTotal.toLocaleString()}
-            </div>
-          </div>
+      {error && (
+        <Typography color="error" variant="body2" sx={{ mb: 2 }}>
+          {error}
+        </Typography>
+      )}
 
-          <div style={{
-            backgroundColor: "white",
-            padding: "16px",
-            borderRadius: "12px",
-            border: "1px solid #E8F0ED",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
-          }}>
-            <div style={{ fontSize: "12px", color: "#666", marginBottom: "8px" }}>Total Bayar</div>
-            <div style={{ fontSize: "24px", color: "#0F6E56", fontWeight: 600 }}>
-              {totalPaid}
-            </div>
-          </div>
-        </div>
+      {/* Records Table */}
+      <Card sx={{ mb: 3, overflow: "hidden" }}>
+        <CardContent sx={{ pb: 1 }}>
+          <Typography variant="h6">Daftar Rekod Jualan</Typography>
+        </CardContent>
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 5 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : filteredRecords.length === 0 ? (
+          <Box sx={{ p: 3 }}>
+            <EmptyState
+              icon={<RecordIcon fontSize="large" />}
+              title="Tiada rekod dijumpai"
+              description="Belum ada rekod jualan disimpan untuk tapisan ini."
+              action={
+                <Button variant="contained" size="small" onClick={() => navigate("/jualan-sabun")}>
+                  Isi Jualan Sekarang
+                </Button>
+              }
+            />
+          </Box>
+        ) : (
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Tarikh Kemaskini</TableCell>
+                  <TableCell>Bulan / Tahun</TableCell>
+                  <TableCell>Minggu</TableCell>
+                  <TableCell align="right">Jumlah (RM)</TableCell>
+                  <TableCell align="center">Bayar</TableCell>
+                  <TableCell align="center">Status</TableCell>
+                  <TableCell align="center">Perincian</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredRecords.map((record) => (
+                  <TableRow
+                    key={record.id}
+                    hover
+                    sx={{ cursor: "pointer" }}
+                    onClick={() => setDetailRecord(record)}
+                  >
+                    <TableCell>{formatDate(record.recordDate || record.created_at)}</TableCell>
+                    <TableCell>
+                      {MONTHS.find((m) => m.value === Number(record.month))?.label} {record.year}
+                    </TableCell>
+                    <TableCell>Minggu {record.week}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 700 }}>
+                      RM {Number(record.totalAmount || 0).toLocaleString()}
+                    </TableCell>
+                    <TableCell align="center">
+                      {record.paidMembers}/{record.totalMembers}
+                    </TableCell>
+                    <TableCell align="center">
+                      <Chip
+                        label={getStatusText(record.status)}
+                        color={getStatusColor(record.status)}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell align="center">
+                      <Tooltip title="Lihat Perincian">
+                        <IconButton size="small">
+                          <ViewIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Card>
 
-        {/* Records Table */}
-        <div style={{
-          backgroundColor: "white",
-          borderRadius: "12px",
-          border: "1px solid #E8F0ED",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-          overflow: "hidden"
-        }}>
-          <div style={{
-            backgroundColor: "#0F6E56",
-            color: "white",
-            padding: "16px 20px",
-            fontSize: "16px",
-            fontWeight: 600
-          }}>
-            📋 Daftar Rekod Jualan
-          </div>
-
-          {filteredRecords.length === 0 ? (
-            <div style={{
-              padding: "40px 20px",
-              textAlign: "center",
-              color: "#666",
-              fontSize: "16px"
-            }}>
-              📭 Tiada rekod dijumpai untuk kriteria yang dipilih
-            </div>
+      {/* Record Breakdown Dialog */}
+      <Dialog
+        open={Boolean(detailRecord)}
+        onClose={() => setDetailRecord(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>
+          Perincian — Minggu {detailRecord?.week},{" "}
+          {MONTHS.find((m) => m.value === Number(detailRecord?.month))?.label}{" "}
+          {detailRecord?.year}
+        </DialogTitle>
+        <Divider />
+        <DialogContent>
+          {detailGrouped.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              Tiada perincian anggota direkodkan.
+            </Typography>
           ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontSize: "14px"
-              }}>
-                <thead>
-                  <tr style={{ backgroundColor: "#F7FAF9" }}>
-                    <th style={{
-                      padding: "12px 16px",
-                      textAlign: "left",
-                      fontWeight: 600,
-                      color: "#333",
-                      borderBottom: "2px solid #E8F0ED"
-                    }}>Tarikh</th>
-                    <th style={{
-                      padding: "12px 16px",
-                      textAlign: "left",
-                      fontWeight: 600,
-                      color: "#333",
-                      borderBottom: "2px solid #E8F0ED"
-                    }}>Bulan</th>
-                    <th style={{
-                      padding: "12px 16px",
-                      textAlign: "left",
-                      fontWeight: 600,
-                      color: "#333",
-                      borderBottom: "2px solid #E8F0ED"
-                    }}>Minggu</th>
-                    <th style={{
-                      padding: "12px 16px",
-                      textAlign: "right",
-                      fontWeight: 600,
-                      color: "#333",
-                      borderBottom: "2px solid #E8F0ED"
-                    }}>Jumlah (RM)</th>
-                    <th style={{
-                      padding: "12px 16px",
-                      textAlign: "center",
-                      fontWeight: 600,
-                      color: "#333",
-                      borderBottom: "2px solid #E8F0ED"
-                    }}>Bayar</th>
-                    <th style={{
-                      padding: "12px 16px",
-                      textAlign: "center",
-                      fontWeight: 600,
-                      color: "#333",
-                      borderBottom: "2px solid #E8F0ED"
-                    }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRecords.map((record, index) => (
-                    <tr key={record.id} style={{
-                      borderBottom: "1px solid #E8F0ED",
-                      backgroundColor: index % 2 === 0 ? "#FAFAFA" : "white"
-                    }}>
-                      <td style={{
-                        padding: "12px 16px",
-                        color: "#333"
-                      }}>
-                        {formatDate(record.date)}
-                      </td>
-                      <td style={{
-                        padding: "12px 16px",
-                        color: "#333"
-                      }}>
-                        {MONTHS.find(m => m.value === record.month)?.label}
-                      </td>
-                      <td style={{
-                        padding: "12px 16px",
-                        color: "#333"
-                      }}>
-                        Minggu {record.week}
-                      </td>
-                      <td style={{
-                        padding: "12px 16px",
-                        textAlign: "right",
-                        fontWeight: 600,
-                        color: "#0F6E56"
-                      }}>
-                        {record.totalAmount.toLocaleString()}
-                      </td>
-                      <td style={{
-                        padding: "12px 16px",
-                        textAlign: "center",
-                        color: "#333"
-                      }}>
-                        {record.paidMembers}/{record.totalMembers}
-                      </td>
-                      <td style={{
-                        padding: "12px 16px",
-                        textAlign: "center"
-                      }}>
-                        <span style={{
-                          backgroundColor: getStatusColor(record.status) + "20",
-                          color: getStatusColor(record.status),
-                          padding: "4px 8px",
-                          borderRadius: "4px",
-                          fontSize: "12px",
-                          fontWeight: 500
-                        }}>
-                          {getStatusText(record.status)}
+            <Stack spacing={2}>
+              {detailGrouped.map((grp) => (
+                <Box
+                  key={grp.folderId}
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 2,
+                    border: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      📁 {grp.folderLabel}
+                    </Typography>
+                    <Chip
+                      size="small"
+                      color="success"
+                      label={`RM ${grp.total.toLocaleString()}`}
+                    />
+                  </Box>
+                  <Stack spacing={0.5}>
+                    {grp.items.map((item, idx) => (
+                      <Box
+                        key={item.id || `${grp.folderId}-${idx}`}
+                        sx={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem" }}
+                      >
+                        <span>
+                          {idx + 1}. {item.memberName || item.ahli?.name || "Anggota"}
                         </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontWeight: 600,
+                            color: Number(item.amount) > 0 ? "success.main" : "text.secondary",
+                          }}
+                        >
+                          {Number(item.amount) > 0 ? `RM ${Number(item.amount).toLocaleString()}` : "Belum"}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
           )}
-        </div>
-
-        {/* Action Buttons */}
-        <div style={{
-          display: "flex",
-          gap: "12px",
-          marginTop: "24px",
-          justifyContent: "center"
-        }}>
-          <button
-            onClick={exportToWhatsApp}
-            style={{
-              backgroundColor: "#25D366",
-              color: "white",
-              border: "none",
-              padding: "12px 24px",
-              borderRadius: "8px",
-              fontSize: "14px",
-              cursor: "pointer",
-              fontWeight: 500
-            }}
-          >
-            📱 Export ke WhatsApp
-          </button>
-          
-          <button
-            onClick={() => navigate('/home')}
-            style={{
-              backgroundColor: "transparent",
-              color: "#666",
-              border: "1px solid #E8F0ED",
-              padding: "12px 24px",
-              borderRadius: "8px",
-              fontSize: "14px",
-              cursor: "pointer",
-              fontWeight: 500
-            }}
-          >
-            🏠 Kembali ke Home
-          </button>
-        </div>
-
-      </div>
-    </div>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDetailRecord(null)}>Tutup</Button>
+        </DialogActions>
+      </Dialog>
+    </Box>
   );
 }
 

@@ -2,6 +2,7 @@ const express = require('express');
 const { sequelize, Ahli } = require('../models');
 const jualanSabun = require('../models/jualanSabun');
 const { Folder } = jualanSabun(sequelize);
+const { authenticateToken } = require('../middleware/auth');
 
 // Setup associations
 Folder.hasMany(Ahli, {
@@ -17,6 +18,9 @@ Ahli.belongsTo(Folder, {
 });
 
 const router = express.Router();
+
+// Apply authentication middleware to all routes
+router.use(authenticateToken);
 
 // Get all ahli grouped by folder
 router.get('/', async (req, res) => {

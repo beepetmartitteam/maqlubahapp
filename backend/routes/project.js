@@ -5,7 +5,7 @@ const { authenticateToken } = require('../middleware/auth');
 const router = express.Router();
 
 // Apply authentication middleware to all routes
-//router.use(authenticateToken);
+router.use(authenticateToken);
 
 // Get all projects
 router.get('/', async (req, res) => {
@@ -75,6 +75,11 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
 
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin && project.userId && project.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     res.json({ success: true, data: project });
   } catch (error) {
     console.error('Error fetching project:', error);
@@ -105,7 +110,7 @@ router.post('/', async (req, res) => {
       orders 
     } = req.body;
     
-    // Get userId if authentication is enabled, otherwise use null
+    // Get userId from the authenticated user
     const userId = req.user ? req.user.id : null;
     
     const projectData = {
@@ -166,6 +171,11 @@ router.put('/:id', async (req, res) => {
     if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
+
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin && project.userId && project.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
     
     const updateData = {};
     if (name !== undefined) updateData.name = name;
@@ -203,6 +213,11 @@ router.delete('/:id', async (req, res) => {
     
     if (!project) {
       return res.status(404).json({ success: false, message: 'Project not found' });
+    }
+
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isAdmin && project.userId && project.userId !== req.user.id) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
     }
     
     await project.destroy();
