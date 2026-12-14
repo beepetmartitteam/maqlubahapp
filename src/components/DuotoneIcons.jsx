@@ -65,3 +65,13 @@ export function ProjectDuotoneIcon({ size = 20 }) {
     </svg>
   )
 }
+
+export function UserDuotoneIcon({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="7" r="4" fill="currentColor" fillOpacity="0.18" />
+      <path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2" fill="currentColor" fillOpacity="0.14" />
+      <path d="M19 8v6M22 11h-6" />
+    </svg>
+  )
+}

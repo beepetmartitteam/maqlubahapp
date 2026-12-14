@@ -15,6 +15,7 @@ import {
   MembersDuotoneIcon,
   TodoDuotoneIcon,
   ProjectDuotoneIcon,
+  UserDuotoneIcon,
 } from '../components/DuotoneIcons'
 import { moduleColors } from '../theme'
 
@@ -111,6 +112,20 @@ export const NAV_MODULES = [
     color: moduleColors.projects.main,
     softBg: moduleColors.projects.soft,
   },
+  {
+    id: 'users',
+    title: 'Pengurusan User',
+    shortTitle: 'User',
+    description: 'Urus akaun pengguna, peranan Admin/User, akses menu & reset kata laluan',
+    tag: 'Admin',
+    route: '/users',
+    matchPrefixes: ['/users'],
+    adminOnly: true,
+    icon: <UserDuotoneIcon size={18} />,
+    largeIcon: <UserDuotoneIcon size={26} />,
+    color: '#0D5C42',
+    softBg: '#ECF7F2',
+  },
 ]
 
 export const HOME_NAV = {
@@ -126,12 +141,14 @@ export const JUALAN_TABS = NAV_MODULES.find((m) => m.id === 'jualan-sabun').subR
 export const COMPANY_TABS = NAV_MODULES.find((m) => m.id === 'company-management-simple').subRoutes
 
 export function getAllowedModules(user) {
-  if (!user || user.allowed_menu === 'all') return NAV_MODULES
+  const isAdmin = user?.role === 'admin'
+  const baseModules = NAV_MODULES.filter((m) => !m.adminOnly || isAdmin)
+  if (!user || user.allowed_menu === 'all') return baseModules
   const allowed = String(user.allowed_menu || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
-  return NAV_MODULES.filter((m) => allowed.includes(m.id))
+  return baseModules.filter((m) => (m.adminOnly && isAdmin) || allowed.includes(m.id))
 }
 
 export function getModuleForPath(pathname) {

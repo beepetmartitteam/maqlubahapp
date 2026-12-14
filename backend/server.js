@@ -18,6 +18,7 @@ const companyManagementRoutes = require('./routes/company-management');
 const memberRoutes = require('./routes/member');
 const todoListRoutes = require('./routes/todo-list');
 const projectRoutes = require('./routes/project');
+const usersRoutes = require('./routes/users');
 
 const app = express();
 
@@ -302,6 +303,11 @@ app.use(
 app.use(
   '/api/projects',
   projectRoutes
+);
+
+app.use(
+  '/api/users',
+  usersRoutes
 );
 
 /* =========================================================

@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Box, CircularProgress } from '@mui/material'
 import AppShell from './components/AppShell'
+import { getStoredUser } from './utils/api'
 
 const CustomerPageList = lazy(() => import('./pages/CustomerPageList'))
 const CustomerProfilePage = lazy(() => import('./pages/CustomerProfilePage'))
@@ -26,6 +27,7 @@ const MemberAddPage = lazy(() => import('./pages/MemberAddPage'))
 const TodoList = lazy(() => import('./pages/TodoList'))
 const ProjectList = lazy(() => import('./pages/ProjectList'))
 const ProjectEdit = lazy(() => import('./pages/ProjectEdit'))
+const UserManagementPage = lazy(() => import('./pages/UserManagementPage'))
 
 function PageFallback() {
   return (
@@ -46,6 +48,14 @@ function ProtectedRoute() {
 function PublicOnlyRoute({ children }) {
   const token = localStorage.getItem('token')
   if (token) {
+    return <Navigate to="/home" replace />
+  }
+  return children
+}
+
+function AdminRoute({ children }) {
+  const user = getStoredUser()
+  if (!user || user.role !== 'admin') {
     return <Navigate to="/home" replace />
   }
   return children
@@ -115,6 +125,16 @@ function App() {
             {/* Projects */}
             <Route path="/projects" element={<ProjectList />} />
             <Route path="/projects/:id/edit" element={<ProjectEdit />} />
+
+            {/* User Management (Admin Only) */}
+            <Route
+              path="/users"
+              element={
+                <AdminRoute>
+                  <UserManagementPage />
+                </AdminRoute>
+              }
+            />
           </Route>
 
           <Route path="*" element={<Navigate to="/home" replace />} />

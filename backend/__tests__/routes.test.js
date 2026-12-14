@@ -6,8 +6,16 @@ const mockModels = {
   User: {
     findByPk: jest.fn(),
     findOne: jest.fn(),
+    findAll: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+  },
+  sequelize: {
+    define: jest.fn(() => ({
+      hasMany: jest.fn(),
+      belongsTo: jest.fn(),
+      findAll: jest.fn().mockResolvedValue([]),
+    })),
   },
   Customer: {
     findAll: jest.fn(),
@@ -27,6 +35,7 @@ jest.mock('../models', () => mockModels);
 const { jwtSecret } = require('../middleware/auth');
 const authRoutes = require('../routes/auth');
 const customerRoutes = require('../routes/customer');
+const usersRoutes = require('../routes/users');
 const TodoListFactory = require('../models/TodoList');
 
 function createApp() {
@@ -34,6 +43,7 @@ function createApp() {
   app.use(express.json());
   app.use('/api/auth', authRoutes);
   app.use('/api/customers', customerRoutes);
+  app.use('/api/users', usersRoutes);
   return app;
 }
 
@@ -213,5 +223,34 @@ describe('Backend Models & Routes Smoke Tests', () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(delNoteRes.status).toBe(403);
+  });
+
+  test('/api/users requires admin role and blocks deleting self', async () => {
+    mockModels.User.findByPk.mockResolvedValue({ id: 2, role: 'user' });
+    const userToken = jwt.sign({ userId: 2 }, jwtSecret);
+    const forbiddenRes = await invokeApp(app, {
+      url: '/api/users',
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    expect(forbiddenRes.status).toBe(403);
+
+    mockModels.User.findByPk.mockResolvedValue({ id: 1, role: 'admin' });
+    mockModels.User.findAll.mockResolvedValue([
+      { id: 1, email: 'admin@maqlubah.com', role: 'admin', allowed_menu: 'all' },
+    ]);
+    const adminToken = jwt.sign({ userId: 1 }, jwtSecret);
+    const okRes = await invokeApp(app, {
+      url: '/api/users',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.data[0].email).toBe('admin@maqlubah.com');
+
+    const delSelfRes = await invokeApp(app, {
+      method: 'DELETE',
+      url: '/api/users/1',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(delSelfRes.status).toBe(400);
   });
 });
