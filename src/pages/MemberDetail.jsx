@@ -361,8 +361,8 @@ function MemberDetail() {
         </Card>
 
         {/* Tabs */}
-        <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
-          <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)} variant="scrollable">
+        <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3, overflowX: "auto" }}>
+          <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)}>
             <Tab label="Profil" />
             <Tab label="Kehidupan" />
             <Tab label="Penilaian" />

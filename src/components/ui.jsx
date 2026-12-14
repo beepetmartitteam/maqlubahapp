@@ -110,6 +110,7 @@ export function ModuleTabs({ items }) {
         borderBottom: '1px solid',
         borderColor: 'grey.200',
         bgcolor: 'transparent',
+        overflowX: 'auto',
       }}
     >
       <Tabs
@@ -117,14 +118,16 @@ export function ModuleTabs({ items }) {
         onChange={(_, idx) => {
           if (items[idx]) navigate(items[idx].to)
         }}
-        variant="scrollable"
-        scrollButtons="auto"
         sx={{
           minHeight: 42,
+          '& .MuiTabs-flexContainer': {
+            flexWrap: 'nowrap',
+          },
           '& .MuiTab-root': {
             minHeight: 42,
             px: 2,
             fontSize: '0.875rem',
+            whiteSpace: 'nowrap',
             color: 'text.secondary',
             '&.Mui-selected': {
               color: 'primary.main',

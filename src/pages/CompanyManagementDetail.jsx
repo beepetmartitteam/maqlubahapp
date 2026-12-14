@@ -281,8 +281,8 @@ function CompanyManagementDetail() {
 
         {/* Tabs */}
         <Card sx={{ mb: 3 }}>
-          <Box sx={{ borderBottom: 1, borderColor: "divider", px: 2 }}>
-            <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)} variant="scrollable">
+          <Box sx={{ borderBottom: 1, borderColor: "divider", px: 2, overflowX: "auto" }}>
+            <Tabs value={activeTab} onChange={(e, v) => setActiveTab(v)}>
               {tabLabels.map(t => <Tab key={t} label={t} />)}
             </Tabs>
           </Box>
