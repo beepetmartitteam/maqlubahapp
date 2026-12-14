@@ -22,6 +22,9 @@ const usersRoutes = require('./routes/users');
 
 const app = express();
 
+// Trust first proxy (Nginx) so req.ip & rate-limiter use real client IP
+app.set('trust proxy', 1);
+
 /* =========================================================
    SECURITY
 ========================================================= */
@@ -151,7 +154,7 @@ app.use((req, res, next) => {
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
 
-  max: 100,
+  max: 1000,
 
   standardHeaders: true,
   legacyHeaders: false,
@@ -163,7 +166,21 @@ const limiter = rateLimit({
   }
 });
 
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message:
+      'Too many login attempts from this IP, please try again after 15 minutes'
+  }
+});
+
 app.use('/api/', limiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
 
 /* =========================================================
    BODY PARSING
